@@ -178,6 +178,8 @@ export interface DuplicateMatch {
   reason: string;
 }
 
+export type ThemeMode = "dark" | "light" | "system";
+
 export interface AppSettings {
   currency: string;
   paydayStartDay: number; // 1..28
@@ -189,6 +191,7 @@ export interface AppSettings {
   consentAccepted: boolean;
   consentAcceptedAt: string | null;
   hideBalances: boolean;
+  themeMode: ThemeMode;
 }
 
 export type BudgetPeriod = "weekly" | "monthly" | "yearly";

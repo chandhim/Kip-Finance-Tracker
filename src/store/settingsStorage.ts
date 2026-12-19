@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   consentAccepted: false,
   consentAcceptedAt: null,
   hideBalances: false,
+  themeMode: "dark",
 };
 
 function getSettingsFile(): File {

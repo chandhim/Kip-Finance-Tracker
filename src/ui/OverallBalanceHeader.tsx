@@ -3,7 +3,7 @@ import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { formatMoney } from "../domain/money";
 import { useLedgerStore } from "../store/useLedgerStore";
-import { COLORS } from "./theme";
+import { useTheme } from "./theme";
 
 interface OverallBalanceHeaderProps {
   rightIcon?: keyof typeof MaterialCommunityIcons.glyphMap;
@@ -30,6 +30,7 @@ export function OverallBalanceHeader({
   const currency = useLedgerStore((s) => s.settings.currency);
   const hideBalances = useLedgerStore((s) => s.settings.hideBalances);
   const updateSettings = useLedgerStore((s) => s.updateSettings);
+  const { colors } = useTheme();
 
   return (
     <View className="flex-row items-center justify-between px-4 pt-2 pb-3">
@@ -40,7 +41,7 @@ export function OverallBalanceHeader({
             className="w-10 h-10 rounded-full items-center justify-center"
             accessibilityLabel={leftAccessibilityLabel ?? "Action"}
           >
-            <MaterialCommunityIcons name={leftIcon} size={22} color={COLORS.textMuted} />
+            <MaterialCommunityIcons name={leftIcon} size={22} color={colors.textMuted} />
           </Pressable>
         ) : null}
       </View>
@@ -55,7 +56,7 @@ export function OverallBalanceHeader({
           <MaterialCommunityIcons
             name={hideBalances ? "eye-off-outline" : "eye-outline"}
             size={14}
-            color={COLORS.textMuted}
+            color={colors.textMuted}
           />
         </View>
         <Text
@@ -76,7 +77,7 @@ export function OverallBalanceHeader({
             className="w-10 h-10 rounded-full items-center justify-center"
             accessibilityLabel={rightAccessibilityLabel ?? "Action"}
           >
-            <MaterialCommunityIcons name={rightIcon} size={23} color={COLORS.text} />
+            <MaterialCommunityIcons name={rightIcon} size={23} color={colors.text} />
           </Pressable>
         ) : null}
       </View>

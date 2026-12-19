@@ -28,7 +28,7 @@ import {
 import { useLedgerStore, type EntrySheetDraft } from "../store/useLedgerStore";
 import { AccountPickerSheet } from "./AccountPickerSheet";
 import { CalendarPickerModal } from "./CalendarPickerModal";
-import { COLORS } from "./theme";
+import { useTheme } from "./theme";
 import { useSlipScanner } from "./useSlipScanner";
 
 const KEYPAD_TOP_ROWS: readonly (readonly string[])[] = [
@@ -42,6 +42,7 @@ const KEYPAD_BOTTOM_LEFT_ROWS: readonly (readonly string[])[] = [
 ];
 
 export function EntrySheet() {
+  const { colors, themeVars } = useTheme();
   const open = useLedgerStore((s) => s.entrySheetOpen);
   const initialDraft = useLedgerStore((s) => s.entryDraft);
   const accounts = useLedgerStore((s) => s.accounts);
@@ -159,10 +160,10 @@ export function EntrySheet() {
       ? `Today, ${formatDisplayDate(draft.occurredAt)}`
       : formatDisplayDate(draft.occurredAt);
 
-  const fromAccent = fromAccount?.color ?? COLORS.income;
+  const fromAccent = fromAccount?.color ?? colors.income;
   const rightAccent =
     draft.type === "transfer"
-      ? (toAccount?.color ?? COLORS.accent)
+      ? (toAccount?.color ?? colors.accent)
       : (selectedCategory?.color ?? "#A78BFA");
 
   const handleTypeChange = (nextType: TransactionType) => {
@@ -337,8 +338,8 @@ export function EntrySheet() {
         snapPoints={snapPoints}
         enablePanDownToClose
         onClose={closeEntrySheet}
-        backgroundStyle={{ backgroundColor: COLORS.surface }}
-        handleIndicatorStyle={{ backgroundColor: COLORS.border, width: 42 }}
+        backgroundStyle={{ backgroundColor: colors.surface }}
+        handleIndicatorStyle={{ backgroundColor: colors.border, width: 42 }}
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -362,7 +363,7 @@ export function EntrySheet() {
                 className="p-2"
                 accessibilityLabel="Previous day"
               >
-                <MaterialCommunityIcons name="chevron-left" size={22} color={COLORS.textMuted} />
+                <MaterialCommunityIcons name="chevron-left" size={22} color={colors.textMuted} />
               </Pressable>
 
               <Pressable
@@ -373,10 +374,10 @@ export function EntrySheet() {
                 <MaterialCommunityIcons
                   name="calendar-blank-outline"
                   size={17}
-                  color={lowDate ? COLORS.warning : COLORS.accent}
+                  color={lowDate ? colors.warning : colors.accent}
                 />
                 <Text className="text-text text-sm font-medium">{dateLabel}</Text>
-                <MaterialCommunityIcons name="menu-down" size={16} color={COLORS.textMuted} />
+                <MaterialCommunityIcons name="menu-down" size={16} color={colors.textMuted} />
                 {lowDate ? (
                   <Text className="text-warning text-[10px] font-bold uppercase bg-warning/20 px-1.5 py-0.5 rounded">
                     Check
@@ -392,7 +393,7 @@ export function EntrySheet() {
                 className="p-2"
                 accessibilityLabel="Next day"
               >
-                <MaterialCommunityIcons name="chevron-right" size={22} color={COLORS.textMuted} />
+                <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textMuted} />
               </Pressable>
             </View>
 
@@ -429,7 +430,7 @@ export function EntrySheet() {
             {/* Duplicate Warning Banner (FR-5) */}
             {draft.duplicate ? (
               <View className="flex-row items-center gap-2.5 bg-warning/15 border border-warning rounded-2xl px-3.5 py-2.5 mb-3">
-                <MaterialCommunityIcons name="alert-outline" size={20} color={COLORS.warning} />
+                <MaterialCommunityIcons name="alert-outline" size={20} color={colors.warning} />
                 <View className="flex-1">
                   <Text className="text-warning text-xs font-semibold">
                     {draft.duplicate.kind === "exact"
@@ -492,8 +493,8 @@ export function EntrySheet() {
                   onPress={() => setCategoryPickerOpen(true)}
                   className="flex-1 rounded-2xl p-3.5 border"
                   style={{
-                    backgroundColor: `${lowCategory ? COLORS.warning : rightAccent}16`,
-                    borderColor: lowCategory ? COLORS.warning : `${rightAccent}70`,
+                    backgroundColor: `${lowCategory ? colors.warning : rightAccent}16`,
+                    borderColor: lowCategory ? colors.warning : `${rightAccent}70`,
                   }}
                 >
                   <View className="flex-row items-center justify-between mb-2">
@@ -543,7 +544,7 @@ export function EntrySheet() {
                     <Text className="text-warning text-[10px] font-bold">Math check</Text>
                   </View>
                 ) : (
-                  <MaterialCommunityIcons name="magnify-plus-outline" size={18} color={COLORS.accent} />
+                  <MaterialCommunityIcons name="magnify-plus-outline" size={18} color={colors.accent} />
                 )}
               </Pressable>
             ) : null}
@@ -596,7 +597,7 @@ export function EntrySheet() {
                 <MaterialCommunityIcons
                   name="paperclip"
                   size={22}
-                  color={draft.attachmentUri ? COLORS.accent : COLORS.textMuted}
+                  color={draft.attachmentUri ? colors.accent : colors.textMuted}
                 />
               </Pressable>
 
@@ -609,7 +610,7 @@ export function EntrySheet() {
                   name="comment-text-outline"
                   size={21}
                   color={
-                    showCommentInput || draft.comment ? COLORS.accent : COLORS.textMuted
+                    showCommentInput || draft.comment ? colors.accent : colors.textMuted
                   }
                 />
               </Pressable>
@@ -625,10 +626,10 @@ export function EntrySheet() {
                     size={21}
                     color={
                       lowMerchant
-                        ? COLORS.warning
+                        ? colors.warning
                         : showMerchantInput || draft.merchantRaw
-                          ? COLORS.accent
-                          : COLORS.textMuted
+                          ? colors.accent
+                          : colors.textMuted
                     }
                   />
                 </Pressable>
@@ -641,7 +642,7 @@ export function EntrySheet() {
                   <MaterialCommunityIcons
                     name="dots-horizontal-circle-outline"
                     size={21}
-                    color={hasExtras ? COLORS.accent : COLORS.textMuted}
+                    color={hasExtras ? colors.accent : colors.textMuted}
                   />
                 </Pressable>
               )}
@@ -653,12 +654,12 @@ export function EntrySheet() {
                   lowMerchant ? "border-warning" : "border-border"
                 }`}
               >
-                <MaterialCommunityIcons name="storefront-outline" size={17} color={COLORS.textMuted} />
+                <MaterialCommunityIcons name="storefront-outline" size={17} color={colors.textMuted} />
                 <TextInput
                   value={draft.merchantRaw}
                   onChangeText={(text) => setDraft({ ...draft, merchantRaw: text })}
                   placeholder="Merchant / Payee"
-                  placeholderTextColor={COLORS.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   className="flex-1 text-text text-sm ml-2 py-0.5"
                 />
                 {lowMerchant ? (
@@ -674,7 +675,7 @@ export function EntrySheet() {
                 value={draft.comment}
                 onChangeText={(text) => setDraft({ ...draft, comment: text })}
                 placeholder="Comment (card & account numbers auto-redacted)"
-                placeholderTextColor={COLORS.textMuted}
+                placeholderTextColor={colors.textMuted}
                 className="bg-bg text-text text-sm rounded-xl px-3.5 py-2.5 border border-border mb-2.5"
               />
             ) : null}
@@ -700,13 +701,13 @@ export function EntrySheet() {
                           <MaterialCommunityIcons
                             name="backspace-outline"
                             size={22}
-                            color={COLORS.text}
+                            color={colors.text}
                           />
                         ) : key === "•••" ? (
                           <MaterialCommunityIcons
                             name="dots-horizontal-circle-outline"
                             size={24}
-                            color={hasExtras ? COLORS.accent : COLORS.text}
+                            color={hasExtras ? colors.accent : colors.text}
                           />
                         ) : (
                           <Text
@@ -756,10 +757,10 @@ export function EntrySheet() {
                   onPress={() => handleKeyPress("✓")}
                   onLongPress={handleEvaluateInline}
                   className="flex-1 rounded-2xl items-center justify-center"
-                  style={{ backgroundColor: "#1D5D8F" }}
+                  style={{ backgroundColor: colors.confirmBg }}
                   accessibilityLabel={draft.id ? "Save entry" : "Confirm entry"}
                 >
-                  <MaterialCommunityIcons name="check" size={28} color={COLORS.text} />
+                  <MaterialCommunityIcons name="check" size={28} color={colors.confirmText} />
                 </Pressable>
               </View>
             </View>
@@ -793,13 +794,13 @@ export function EntrySheet() {
         animationType="fade"
         onRequestClose={() => setSlipPreviewOpen(false)}
       >
-        <View className="flex-1 bg-black/95 justify-center items-center p-4">
+        <View style={themeVars} className="flex-1 bg-black/95 justify-center items-center p-4">
           <Pressable
             onPress={() => setSlipPreviewOpen(false)}
             className="absolute top-12 right-5 z-10 w-10 h-10 rounded-full bg-surface items-center justify-center border border-border"
             accessibilityLabel="Close slip preview"
           >
-            <MaterialCommunityIcons name="close" size={22} color={COLORS.text} />
+            <MaterialCommunityIcons name="close" size={22} color={colors.text} />
           </Pressable>
           {draft.attachmentUri ? (
             <Image
@@ -844,6 +845,7 @@ export function EntrySheet() {
         onRequestClose={() => setCategoryPickerOpen(false)}
       >
         <Pressable
+          style={themeVars}
           className="flex-1 bg-black/70 justify-end"
           onPress={() => setCategoryPickerOpen(false)}
         >
@@ -905,6 +907,7 @@ export function EntrySheet() {
         onRequestClose={() => setAdditionallyOpen(false)}
       >
         <Pressable
+          style={themeVars}
           className="flex-1 bg-black/70 justify-end"
           onPress={() => setAdditionallyOpen(false)}
         >
@@ -925,7 +928,7 @@ export function EntrySheet() {
                 <MaterialCommunityIcons
                   name="credit-card-off-outline"
                   size={22}
-                  color={COLORS.text}
+                  color={colors.text}
                 />
                 <View className="flex-1">
                   <Text className="text-text text-base font-medium">Fill max</Text>
@@ -943,13 +946,13 @@ export function EntrySheet() {
                 <MaterialCommunityIcons
                   name="chevron-right"
                   size={20}
-                  color={COLORS.textMuted}
+                  color={colors.textMuted}
                 />
               </Pressable>
 
               <View className="bg-bg rounded-2xl p-4 border border-border">
                 <View className="flex-row items-center gap-3.5 mb-2">
-                  <MaterialCommunityIcons name="bank-outline" size={22} color={COLORS.text} />
+                  <MaterialCommunityIcons name="bank-outline" size={22} color={colors.text} />
                   <View className="flex-1">
                     <Text className="text-text text-base font-medium">Tax</Text>
                     <Text className="text-text-muted text-xs">
@@ -964,14 +967,14 @@ export function EntrySheet() {
                   onChangeText={setTaxText}
                   keyboardType="decimal-pad"
                   placeholder={`Enter tax amount (${draft.currency})`}
-                  placeholderTextColor={COLORS.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   className="bg-surface text-text text-sm rounded-xl px-3.5 py-2.5 border border-border"
                 />
               </View>
 
               <View className="bg-bg rounded-2xl p-4 border border-border">
                 <View className="flex-row items-center gap-3.5 mb-2">
-                  <MaterialCommunityIcons name="percent-outline" size={22} color={COLORS.text} />
+                  <MaterialCommunityIcons name="percent-outline" size={22} color={colors.text} />
                   <View className="flex-1">
                     <Text className="text-text text-base font-medium">Commission</Text>
                     <Text className="text-text-muted text-xs">
@@ -986,7 +989,7 @@ export function EntrySheet() {
                   onChangeText={setFeeText}
                   keyboardType="decimal-pad"
                   placeholder={`Enter commission / fee (${draft.currency})`}
-                  placeholderTextColor={COLORS.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   className="bg-surface text-text text-sm rounded-xl px-3.5 py-2.5 border border-border"
                 />
               </View>

@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import React from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { COLORS } from "../ui/theme";
+import { useTheme } from "../ui/theme";
 
 const SECTIONS: readonly { title: string; body: string }[] = [
   {
@@ -37,6 +37,7 @@ const SECTIONS: readonly { title: string; body: string }[] = [
 ];
 
 export default function TermsScreen() {
+  const { colors } = useTheme();
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={["top"]}>
       <View className="flex-row items-center justify-between px-4 pt-3 pb-4 border-b border-border/60">
@@ -45,7 +46,7 @@ export default function TermsScreen() {
           className="w-10 h-10 rounded-full items-center justify-center"
           accessibilityLabel="Go back"
         >
-          <MaterialCommunityIcons name="arrow-left" size={24} color={COLORS.text} />
+          <MaterialCommunityIcons name="arrow-left" size={24} color={colors.text} />
         </Pressable>
         <Text className="text-text text-xl font-medium">Terms &amp; Conditions</Text>
         <View className="w-10" />

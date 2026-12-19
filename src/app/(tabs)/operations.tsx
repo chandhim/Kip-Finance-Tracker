@@ -9,7 +9,7 @@ import { formatMoney } from "../../domain/money";
 import type { ScanQueueRow, TransactionWithDetails } from "../../domain/types";
 import { useLedgerStore } from "../../store/useLedgerStore";
 import { OverallBalanceHeader } from "../../ui/OverallBalanceHeader";
-import { COLORS } from "../../ui/theme";
+import { useTheme } from "../../ui/theme";
 import { TimeIntervalBar } from "../../ui/TimeIntervalPicker";
 import { useSlipScanner } from "../../ui/useSlipScanner";
 
@@ -20,6 +20,7 @@ type ListRow =
 type OperationsFilter = "all" | "expense" | "income" | "transfer" | "scanned";
 
 export default function OperationsScreen() {
+  const { colors } = useTheme();
   const transactions = useLedgerStore((s) => s.transactions);
   const readyQueueItems = useLedgerStore((s) => s.readyQueueItems);
   const pendingQueueCount = useLedgerStore((s) => s.pendingQueueCount);
@@ -111,7 +112,7 @@ export default function OperationsScreen() {
         className="p-2 rounded-xl bg-bg border border-border"
         accessibilityLabel="Discard queued scan"
       >
-        <MaterialCommunityIcons name="delete-outline" size={18} color={COLORS.textMuted} />
+        <MaterialCommunityIcons name="delete-outline" size={18} color={colors.textMuted} />
       </Pressable>
       <Pressable
         onPress={() => openQueueItemForReview(item)}
@@ -134,10 +135,10 @@ export default function OperationsScreen() {
             style={{
               color:
                 item.netMinor < 0
-                  ? COLORS.expense
+                  ? colors.expense
                   : item.netMinor > 0
-                    ? COLORS.income
-                    : COLORS.textMuted,
+                    ? colors.income
+                    : colors.textMuted,
             }}
           >
             {formatMoney(item.netMinor, settings.currency, {
@@ -154,10 +155,10 @@ export default function OperationsScreen() {
     const isTransfer = tx.type === "transfer";
     const amountColor =
       tx.type === "income"
-        ? COLORS.income
+        ? colors.income
         : tx.type === "expense"
-          ? COLORS.expense
-          : COLORS.accent;
+          ? colors.expense
+          : colors.accent;
     const signPrefix = tx.type === "income" ? "+" : tx.type === "expense" ? "-" : "";
 
     const renderRightActions = () => (
@@ -165,7 +166,7 @@ export default function OperationsScreen() {
         onPress={() => deleteTransactionWithUndo(tx.id)}
         className="bg-expense justify-center items-center px-5 rounded-2xl mb-2.5 ml-2"
       >
-        <MaterialCommunityIcons name="trash-can-outline" size={21} color={COLORS.bg} />
+        <MaterialCommunityIcons name="trash-can-outline" size={21} color={colors.bg} />
         <Text className="text-bg text-[10px] font-bold mt-0.5">Delete</Text>
       </Pressable>
     );
@@ -181,8 +182,8 @@ export default function OperationsScreen() {
               className="w-11 h-11 rounded-xl items-center justify-center"
               style={{
                 backgroundColor: isTransfer
-                  ? `${COLORS.accent}1E`
-                  : `${tx.categoryColor ?? COLORS.accent}1E`,
+                  ? `${colors.accent}1E`
+                  : `${tx.categoryColor ?? colors.accent}1E`,
               }}
             >
               <MaterialCommunityIcons
@@ -192,7 +193,7 @@ export default function OperationsScreen() {
                     : ((tx.categoryIcon ?? "tag-outline") as keyof typeof MaterialCommunityIcons.glyphMap)
                 }
                 size={21}
-                color={isTransfer ? COLORS.accent : (tx.categoryColor ?? COLORS.accent)}
+                color={isTransfer ? colors.accent : (tx.categoryColor ?? colors.accent)}
               />
             </View>
             <View className="flex-1">
@@ -256,17 +257,17 @@ export default function OperationsScreen() {
       {searchOpen ? (
         <View className="px-4 pt-1 pb-2 gap-2">
           <View className="flex-row items-center bg-surface rounded-2xl px-3.5 py-2 border border-border">
-            <MaterialCommunityIcons name="magnify" size={18} color={COLORS.textMuted} />
+            <MaterialCommunityIcons name="magnify" size={18} color={colors.textMuted} />
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
               placeholder="Search merchant, category, account, note..."
-              placeholderTextColor={COLORS.textMuted}
+              placeholderTextColor={colors.textMuted}
               className="flex-1 text-text text-sm ml-2 py-0.5"
             />
             {searchQuery.length > 0 ? (
               <Pressable onPress={() => setSearchQuery("")}>
-                <MaterialCommunityIcons name="close-circle" size={17} color={COLORS.textMuted} />
+                <MaterialCommunityIcons name="close-circle" size={17} color={colors.textMuted} />
               </Pressable>
             ) : null}
           </View>
@@ -322,7 +323,7 @@ export default function OperationsScreen() {
                     <MaterialCommunityIcons
                       name="clock-outline"
                       size={18}
-                      color={COLORS.accent}
+                      color={colors.accent}
                     />
                     <Text className="text-text-muted text-xs flex-1">
                       {pendingQueueCount} slip(s) queued for AI extraction when online
@@ -339,7 +340,7 @@ export default function OperationsScreen() {
                 <MaterialCommunityIcons
                   name="receipt-text-outline"
                   size={32}
-                  color={COLORS.textMuted}
+                  color={colors.textMuted}
                 />
               </View>
               <Text className="text-text text-base font-medium">
@@ -359,7 +360,7 @@ export default function OperationsScreen() {
         className="absolute bottom-5 right-5 w-14 h-14 rounded-2xl bg-accent items-center justify-center shadow-lg"
         accessibilityLabel="Add transaction"
       >
-        <MaterialCommunityIcons name="plus" size={28} color={COLORS.bg} />
+        <MaterialCommunityIcons name="plus" size={28} color={colors.bg} />
       </Pressable>
     </SafeAreaView>
   );

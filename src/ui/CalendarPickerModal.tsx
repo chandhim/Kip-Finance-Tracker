@@ -9,7 +9,7 @@ import {
   isValidCalendarDate,
   todayLocalDate,
 } from "../domain/dates";
-import { COLORS } from "./theme";
+import { useTheme } from "./theme";
 
 const WEEKDAY_LABELS = ["M", "T", "W", "T", "F", "S", "S"] as const;
 
@@ -41,6 +41,7 @@ function parseYearMonth(iso: string | null | undefined): { year: number; month: 
 }
 
 export function CalendarPickerModal(props: CalendarPickerModalProps) {
+  const { colors, themeVars } = useTheme();
   const today = todayLocalDate();
   const initialIso =
     props.mode === "single"
@@ -130,6 +131,7 @@ export function CalendarPickerModal(props: CalendarPickerModalProps) {
       onRequestClose={props.onClose}
     >
       <Pressable
+        style={themeVars}
         className="flex-1 bg-black/75 items-center justify-center px-4"
         onPress={props.onClose}
       >
@@ -162,7 +164,7 @@ export function CalendarPickerModal(props: CalendarPickerModalProps) {
               <MaterialCommunityIcons
                 name="arrow-right"
                 size={16}
-                color={COLORS.textMuted}
+                color={colors.textMuted}
               />
               <View className="flex-1 items-end">
                 <Text className="text-text-muted text-[10px] uppercase">To</Text>
@@ -184,7 +186,7 @@ export function CalendarPickerModal(props: CalendarPickerModalProps) {
               className="w-9 h-9 rounded-xl bg-bg border border-border items-center justify-center"
               accessibilityLabel="Previous month"
             >
-              <MaterialCommunityIcons name="chevron-left" size={20} color={COLORS.text} />
+              <MaterialCommunityIcons name="chevron-left" size={20} color={colors.text} />
             </Pressable>
             <Text className="text-text text-base font-semibold">
               {formatMonthYear(viewYM.year, viewYM.month)}
@@ -194,7 +196,7 @@ export function CalendarPickerModal(props: CalendarPickerModalProps) {
               className="w-9 h-9 rounded-xl bg-bg border border-border items-center justify-center"
               accessibilityLabel="Next month"
             >
-              <MaterialCommunityIcons name="chevron-right" size={20} color={COLORS.text} />
+              <MaterialCommunityIcons name="chevron-right" size={20} color={colors.text} />
             </Pressable>
           </View>
 

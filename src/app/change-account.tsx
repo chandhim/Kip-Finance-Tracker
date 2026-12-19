@@ -18,7 +18,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { parseMajorInput } from "../domain/money";
 import type { AccountGroupType } from "../domain/types";
 import { useLedgerStore } from "../store/useLedgerStore";
-import { COLORS } from "../ui/theme";
+import { useTheme } from "../ui/theme";
 
 const CURRENCY_LABELS: Record<string, string> = {
   LKR: "Sri Lankan Rupee",
@@ -53,6 +53,7 @@ const ACCOUNT_COLORS = [
 ] as const;
 
 export default function ChangeAccountScreen() {
+  const { colors, themeVars } = useTheme();
   const params = useLocalSearchParams<{ id?: string; group?: string }>();
   const accounts = useLedgerStore((s) => s.accounts);
   const settings = useLedgerStore((s) => s.settings);
@@ -77,7 +78,7 @@ export default function ChangeAccountScreen() {
     existing?.icon ?? (initialGroup === "savings" ? "auto-fix" : "wallet-outline"),
   );
   const [color, setColor] = useState(
-    existing?.color ?? (initialGroup === "savings" ? "#A78BFA" : COLORS.income),
+    existing?.color ?? (initialGroup === "savings" ? "#A78BFA" : colors.income),
   );
   const [balanceText, setBalanceText] = useState(
     existing ? (existing.balanceMinor / 100).toFixed(2).replace(/\.00$/, "") : "0",
@@ -201,7 +202,7 @@ export default function ChangeAccountScreen() {
           className="w-10 h-10 rounded-full items-center justify-center"
           accessibilityLabel="Go back"
         >
-          <MaterialCommunityIcons name="arrow-left" size={24} color={COLORS.text} />
+          <MaterialCommunityIcons name="arrow-left" size={24} color={colors.text} />
         </Pressable>
         <Text className="text-text text-xl font-medium">
           {existing ? "Change account" : "New account"}
@@ -225,7 +226,7 @@ export default function ChangeAccountScreen() {
               value={title}
               onChangeText={setTitle}
               placeholder="e.g. Cash"
-              placeholderTextColor={COLORS.textMuted}
+              placeholderTextColor={colors.textMuted}
               className="bg-surface text-text text-base rounded-xl px-4 py-3 border border-border"
             />
           </View>
@@ -255,7 +256,7 @@ export default function ChangeAccountScreen() {
               value={description}
               onChangeText={setDescription}
               placeholder="Optional note (e.g. fix, salary card)"
-              placeholderTextColor={COLORS.textMuted}
+              placeholderTextColor={colors.textMuted}
               className="text-accent text-sm py-1"
             />
           </View>
@@ -287,7 +288,7 @@ export default function ChangeAccountScreen() {
                     <MaterialCommunityIcons
                       name={ic}
                       size={18}
-                      color={active ? COLORS.accent : COLORS.textMuted}
+                      color={active ? colors.accent : colors.textMuted}
                     />
                     <Text
                       className={`text-sm font-medium ${
@@ -324,7 +325,7 @@ export default function ChangeAccountScreen() {
                 onChangeText={setBalanceText}
                 keyboardType="numbers-and-punctuation"
                 placeholder="0"
-                placeholderTextColor={COLORS.textMuted}
+                placeholderTextColor={colors.textMuted}
                 className="text-income text-xl font-semibold text-right min-w-[90px] py-1"
               />
               <Text className="text-income text-xl font-semibold">{currency}</Text>
@@ -340,7 +341,7 @@ export default function ChangeAccountScreen() {
                 onChangeText={setCreditLimitText}
                 keyboardType="decimal-pad"
                 placeholder="0"
-                placeholderTextColor={COLORS.textMuted}
+                placeholderTextColor={colors.textMuted}
                 className="text-income text-xl font-semibold text-right min-w-[90px] py-1"
               />
               <Text className="text-income text-xl font-semibold">{currency}</Text>
@@ -360,8 +361,8 @@ export default function ChangeAccountScreen() {
             <Switch
               value={includeInOverall}
               onValueChange={setIncludeInOverall}
-              trackColor={{ false: COLORS.border, true: COLORS.accent }}
-              thumbColor={COLORS.bg}
+              trackColor={{ false: colors.border, true: colors.accent }}
+              thumbColor={colors.bg}
             />
           </View>
 
@@ -379,9 +380,9 @@ export default function ChangeAccountScreen() {
                 <Pressable
                   onPress={handleArchive}
                   className="w-full py-4 rounded-full items-center justify-center"
-                  style={{ backgroundColor: "#475569" }}
+                  style={{ backgroundColor: colors.archiveBtnBg }}
                 >
-                  <Text className="text-text font-semibold text-base">
+                  <Text className="text-white font-semibold text-base">
                     Move to archive
                   </Text>
                 </Pressable>
@@ -389,9 +390,9 @@ export default function ChangeAccountScreen() {
                 <Pressable
                   onPress={handleDelete}
                   className="w-full py-4 rounded-full items-center justify-center"
-                  style={{ backgroundColor: "#991B1B" }}
+                  style={{ backgroundColor: colors.deleteBtnBg }}
                 >
-                  <Text className="text-text font-bold text-base">Delete</Text>
+                  <Text className="text-white font-bold text-base">Delete</Text>
                 </Pressable>
               </>
             ) : null}
@@ -407,6 +408,7 @@ export default function ChangeAccountScreen() {
         onRequestClose={() => setIconPickerOpen(false)}
       >
         <Pressable
+          style={themeVars}
           className="flex-1 bg-black/75 items-center justify-center px-5"
           onPress={() => setIconPickerOpen(false)}
         >
@@ -426,7 +428,7 @@ export default function ChangeAccountScreen() {
                   style={{
                     backgroundColor: c,
                     borderWidth: color === c ? 3 : 0,
-                    borderColor: COLORS.text,
+                    borderColor: colors.text,
                   }}
                 />
               ))}
@@ -445,7 +447,7 @@ export default function ChangeAccountScreen() {
                   <MaterialCommunityIcons
                     name={ic}
                     size={22}
-                    color={icon === ic ? color : COLORS.textMuted}
+                    color={icon === ic ? color : colors.textMuted}
                   />
                 </Pressable>
               ))}
@@ -468,6 +470,7 @@ export default function ChangeAccountScreen() {
         onRequestClose={() => setCurrencyPickerOpen(false)}
       >
         <Pressable
+          style={themeVars}
           className="flex-1 bg-black/75 items-center justify-center px-5"
           onPress={() => setCurrencyPickerOpen(false)}
         >

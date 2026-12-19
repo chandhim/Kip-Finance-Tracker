@@ -3,16 +3,18 @@ import { Tabs } from "expo-router";
 import React from "react";
 import { View } from "react-native";
 import { useLedgerStore } from "../../store/useLedgerStore";
-import { COLORS } from "../../ui/theme";
+import { useTheme } from "../../ui/theme";
 
 function TabPillIcon({
   name,
   focused,
   color,
+  accentColor,
 }: {
   name: keyof typeof MaterialCommunityIcons.glyphMap;
   focused: boolean;
   color: string;
+  accentColor: string;
 }) {
   return (
     <View
@@ -23,7 +25,7 @@ function TabPillIcon({
       <MaterialCommunityIcons
         name={name}
         size={21}
-        color={focused ? COLORS.accent : color}
+        color={focused ? accentColor : color}
       />
     </View>
   );
@@ -31,23 +33,24 @@ function TabPillIcon({
 
 export default function TabsLayout() {
   const readyCount = useLedgerStore((s) => s.readyQueueItems.length);
+  const { colors } = useTheme();
   const resolveColor = (c: unknown): string =>
-    typeof c === "string" ? c : COLORS.textMuted;
+    typeof c === "string" ? c : colors.textMuted;
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: COLORS.surface,
-          borderTopColor: COLORS.border,
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
           borderTopWidth: 1,
           height: 68,
           paddingBottom: 10,
           paddingTop: 8,
         },
-        tabBarActiveTintColor: COLORS.accent,
-        tabBarInactiveTintColor: COLORS.textMuted,
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.textMuted,
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: "600",
@@ -64,6 +67,7 @@ export default function TabsLayout() {
               name="wallet-outline"
               focused={focused}
               color={resolveColor(color)}
+              accentColor={colors.accent}
             />
           ),
         }}
@@ -77,6 +81,7 @@ export default function TabsLayout() {
               name="shape-outline"
               focused={focused}
               color={resolveColor(color)}
+              accentColor={colors.accent}
             />
           ),
         }}
@@ -87,8 +92,8 @@ export default function TabsLayout() {
           title: "Operations",
           tabBarBadge: readyCount > 0 ? readyCount : undefined,
           tabBarBadgeStyle: {
-            backgroundColor: COLORS.warning,
-            color: COLORS.bg,
+            backgroundColor: colors.warning,
+            color: colors.bg,
             fontSize: 10,
             fontWeight: "700",
           },
@@ -97,6 +102,7 @@ export default function TabsLayout() {
               name="receipt-text-outline"
               focused={focused}
               color={resolveColor(color)}
+              accentColor={colors.accent}
             />
           ),
         }}
@@ -110,6 +116,7 @@ export default function TabsLayout() {
               name="chart-box-outline"
               focused={focused}
               color={resolveColor(color)}
+              accentColor={colors.accent}
             />
           ),
         }}
@@ -123,6 +130,7 @@ export default function TabsLayout() {
               name="dots-grid"
               focused={focused}
               color={resolveColor(color)}
+              accentColor={colors.accent}
             />
           ),
         }}

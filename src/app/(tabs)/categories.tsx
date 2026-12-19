@@ -7,7 +7,7 @@ import { formatMoney } from "../../domain/money";
 import type { CategoryKind } from "../../domain/types";
 import { useLedgerStore } from "../../store/useLedgerStore";
 import { OverallBalanceHeader } from "../../ui/OverallBalanceHeader";
-import { COLORS } from "../../ui/theme";
+import { useTheme } from "../../ui/theme";
 import { TimeIntervalBar } from "../../ui/TimeIntervalPicker";
 import { useSlipScanner } from "../../ui/useSlipScanner";
 
@@ -38,6 +38,7 @@ const ICON_OPTIONS = [
 ];
 
 export default function CategoriesScreen() {
+  const { colors, themeVars } = useTheme();
   const categories = useLedgerStore((s) => s.categories);
   const expenseStats = useLedgerStore((s) => s.expenseStats);
   const incomeStats = useLedgerStore((s) => s.incomeStats);
@@ -191,7 +192,7 @@ export default function CategoriesScreen() {
                   <Text
                     className="text-sm font-semibold mt-0.5"
                     style={{
-                      color: spentMinor > 0 ? cat.color : COLORS.textMuted,
+                      color: spentMinor > 0 ? cat.color : colors.textMuted,
                     }}
                     numberOfLines={1}
                   >
@@ -208,7 +209,7 @@ export default function CategoriesScreen() {
             className="w-[48.5%] flex-row items-center gap-3 rounded-2xl p-3 border border-dashed border-border"
           >
             <View className="w-11 h-11 rounded-xl bg-surface items-center justify-center">
-              <MaterialCommunityIcons name="plus" size={21} color={COLORS.textMuted} />
+              <MaterialCommunityIcons name="plus" size={21} color={colors.textMuted} />
             </View>
             <Text className="text-text-muted text-sm font-medium">Add</Text>
           </Pressable>
@@ -222,7 +223,7 @@ export default function CategoriesScreen() {
         animationType="fade"
         onRequestClose={() => setAddOpen(false)}
       >
-        <View className="flex-1 bg-black/75 items-center justify-center px-5">
+        <View style={themeVars} className="flex-1 bg-black/75 items-center justify-center px-5">
           <View className="w-full max-w-md bg-surface rounded-3xl border border-border p-5">
             <Text className="text-text text-xl font-semibold mb-4">
               New {kind === "expense" ? "Expense" : "Income"} Category
@@ -231,7 +232,7 @@ export default function CategoriesScreen() {
               value={newName}
               onChangeText={setNewName}
               placeholder="Category name"
-              placeholderTextColor={COLORS.textMuted}
+              placeholderTextColor={colors.textMuted}
               className="bg-bg text-text rounded-2xl px-4 py-3 border border-border mb-4"
             />
             <Text className="text-text-muted text-xs mb-2">Color</Text>
@@ -244,7 +245,7 @@ export default function CategoriesScreen() {
                   style={{
                     backgroundColor: c,
                     borderWidth: newColor === c ? 3 : 0,
-                    borderColor: COLORS.text,
+                    borderColor: colors.text,
                   }}
                 />
               ))}
@@ -264,7 +265,7 @@ export default function CategoriesScreen() {
                   <MaterialCommunityIcons
                     name={ic as keyof typeof MaterialCommunityIcons.glyphMap}
                     size={20}
-                    color={newIcon === ic ? COLORS.accent : COLORS.textMuted}
+                    color={newIcon === ic ? colors.accent : colors.textMuted}
                   />
                 </Pressable>
               ))}

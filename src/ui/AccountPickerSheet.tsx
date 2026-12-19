@@ -3,7 +3,7 @@ import React from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { formatMoney } from "../domain/money";
 import type { AccountWithBalance } from "../domain/types";
-import { COLORS } from "./theme";
+import { useTheme } from "./theme";
 
 interface AccountPickerSheetProps {
   visible: boolean;
@@ -26,6 +26,7 @@ export function AccountPickerSheet({
   onSelect,
   onClose,
 }: AccountPickerSheetProps) {
+  const { colors, themeVars } = useTheme();
   const regular = accounts.filter((a) => a.groupType === "account" && a.id !== excludeId);
   const savings = accounts.filter((a) => a.groupType === "savings" && a.id !== excludeId);
 
@@ -39,10 +40,10 @@ export function AccountPickerSheet({
     }
     const totalColor =
       totalMinor < 0
-        ? COLORS.expense
+        ? colors.expense
         : totalMinor > 0
-          ? COLORS.income
-          : COLORS.textMuted;
+          ? colors.income
+          : colors.textMuted;
 
     return (
       <View className="mb-5">
@@ -61,10 +62,10 @@ export function AccountPickerSheet({
             const isSelected = acc.id === selectedId;
             const balanceColor =
               acc.balanceMinor < 0
-                ? COLORS.expense
+                ? colors.expense
                 : acc.balanceMinor > 0
-                  ? COLORS.income
-                  : COLORS.textMuted;
+                  ? colors.income
+                  : colors.textMuted;
 
             return (
               <Pressable
@@ -81,12 +82,12 @@ export function AccountPickerSheet({
               >
                 <View
                   className="w-12 h-12 rounded-xl items-center justify-center"
-                  style={{ backgroundColor: `${acc.color ?? COLORS.accent}1E` }}
+                  style={{ backgroundColor: `${acc.color ?? colors.accent}1E` }}
                 >
                   <MaterialCommunityIcons
                     name={(acc.icon ?? "wallet-outline") as keyof typeof MaterialCommunityIcons.glyphMap}
                     size={22}
-                    color={acc.color ?? COLORS.accent}
+                    color={acc.color ?? colors.accent}
                   />
                 </View>
                 <View className="flex-1">
@@ -105,7 +106,7 @@ export function AccountPickerSheet({
                   <MaterialCommunityIcons
                     name="check-circle"
                     size={20}
-                    color={COLORS.accent}
+                    color={colors.accent}
                   />
                 ) : null}
               </Pressable>
@@ -118,7 +119,11 @@ export function AccountPickerSheet({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable className="flex-1 bg-black/70 justify-end" onPress={onClose}>
+      <Pressable
+        style={themeVars}
+        className="flex-1 bg-black/70 justify-end"
+        onPress={onClose}
+      >
         <Pressable
           onPress={(e) => e.stopPropagation()}
           className="bg-surface rounded-t-3xl border-t border-border px-5 pt-3 pb-8 max-h-[78%]"

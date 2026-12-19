@@ -9,7 +9,7 @@ import { computeIntervalRange } from "../domain/dates";
 import { formatMoney } from "../domain/money";
 import type { TransactionWithDetails } from "../domain/types";
 import { useLedgerStore } from "../store/useLedgerStore";
-import { COLORS } from "../ui/theme";
+import { useTheme } from "../ui/theme";
 import { TimeIntervalBar } from "../ui/TimeIntervalPicker";
 
 const WEEKDAYS = [
@@ -56,6 +56,7 @@ type ListRow =
   | { kind: "tx"; id: string; tx: TransactionWithDetails };
 
 export default function AccountOperationsScreen() {
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ id?: string }>();
   const accounts = useLedgerStore((s) => s.accounts);
   const transactions = useLedgerStore((s) => s.transactions);
@@ -148,7 +149,7 @@ export default function AccountOperationsScreen() {
           className="w-10 h-10 rounded-full items-center justify-center"
           accessibilityLabel="Go back"
         >
-          <MaterialCommunityIcons name="arrow-left" size={24} color={COLORS.text} />
+          <MaterialCommunityIcons name="arrow-left" size={24} color={colors.text} />
         </Pressable>
         <Text className="text-text text-xl font-medium">Filtered</Text>
         <View className="w-10" />
@@ -173,12 +174,12 @@ export default function AccountOperationsScreen() {
                   <View className="flex-row items-center gap-3.5">
                     <View
                       className="w-12 h-12 rounded-xl items-center justify-center"
-                      style={{ backgroundColor: `${account.color ?? COLORS.accent}20` }}
+                      style={{ backgroundColor: `${account.color ?? colors.accent}20` }}
                     >
                       <MaterialCommunityIcons
                         name={(account.icon ?? "wallet-outline") as keyof typeof MaterialCommunityIcons.glyphMap}
                         size={23}
-                        color={account.color ?? COLORS.accent}
+                        color={account.color ?? colors.accent}
                       />
                     </View>
                     <View className="flex-1">
@@ -194,10 +195,10 @@ export default function AccountOperationsScreen() {
                       style={{
                         color:
                           summary.periodDeltaMinor < 0
-                            ? COLORS.expense
+                            ? colors.expense
                             : summary.periodDeltaMinor > 0
-                              ? COLORS.income
-                              : COLORS.textMuted,
+                              ? colors.income
+                              : colors.textMuted,
                       }}
                     >
                       {formatAmount(summary.periodDeltaMinor)}
@@ -225,8 +226,8 @@ export default function AccountOperationsScreen() {
                       style={{
                         color:
                           summary.closingBalanceMinor < 0
-                            ? COLORS.expense
-                            : COLORS.income,
+                            ? colors.expense
+                            : colors.income,
                       }}
                     >
                       {formatAmount(summary.closingBalanceMinor)}
@@ -259,10 +260,10 @@ export default function AccountOperationsScreen() {
                     style={{
                       color:
                         item.netMinor < 0
-                          ? COLORS.expense
+                          ? colors.expense
                           : item.netMinor > 0
-                            ? COLORS.income
-                            : COLORS.textMuted,
+                            ? colors.income
+                            : colors.textMuted,
                     }}
                   >
                     {formatAmount(item.netMinor, true)}
@@ -277,8 +278,8 @@ export default function AccountOperationsScreen() {
               isTransfer && account && tx.toAccountId === account.id;
             const amountColor =
               tx.type === "income" || isInboundTransfer
-                ? COLORS.income
-                : COLORS.expense;
+                ? colors.income
+                : colors.expense;
 
             return (
               <Pressable
@@ -290,8 +291,8 @@ export default function AccountOperationsScreen() {
                     className="w-11 h-11 rounded-xl items-center justify-center"
                     style={{
                       backgroundColor: isTransfer
-                        ? `${COLORS.accent}20`
-                        : `${tx.categoryColor ?? COLORS.accent}20`,
+                        ? `${colors.accent}20`
+                        : `${tx.categoryColor ?? colors.accent}20`,
                     }}
                   >
                     <MaterialCommunityIcons
@@ -302,7 +303,7 @@ export default function AccountOperationsScreen() {
                       }
                       size={21}
                       color={
-                        isTransfer ? COLORS.accent : (tx.categoryColor ?? COLORS.accent)
+                        isTransfer ? colors.accent : (tx.categoryColor ?? colors.accent)
                       }
                     />
                   </View>
@@ -316,7 +317,7 @@ export default function AccountOperationsScreen() {
                       <MaterialCommunityIcons
                         name="wallet-outline"
                         size={13}
-                        color={COLORS.textMuted}
+                        color={colors.textMuted}
                       />
                       <Text className="text-text-muted text-xs" numberOfLines={1}>
                         {account?.name ?? tx.accountName}
@@ -351,10 +352,12 @@ export default function AccountOperationsScreen() {
         <Pressable
           onPress={() => openNewEntry({ type: "expense", accountId: account.id })}
           className="absolute bottom-6 right-5 flex-row items-center gap-2 px-5 py-3.5 rounded-2xl shadow-lg"
-          style={{ backgroundColor: "#1D5D8F" }}
+          style={{ backgroundColor: colors.confirmBg }}
         >
-          <MaterialCommunityIcons name="plus" size={20} color={COLORS.text} />
-          <Text className="text-text font-semibold text-sm">Add</Text>
+          <MaterialCommunityIcons name="plus" size={20} color={colors.confirmText} />
+          <Text style={{ color: colors.confirmText }} className="font-semibold text-sm">
+            Add
+          </Text>
         </Pressable>
       ) : null}
     </SafeAreaView>

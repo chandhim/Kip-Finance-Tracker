@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import React from "react";
 import { Image, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { COLORS } from "../ui/theme";
+import { useTheme } from "../ui/theme";
 
 const TECH_STACK = [
   "Expo & React Native",
@@ -15,6 +15,7 @@ const TECH_STACK = [
 ] as const;
 
 export default function AboutScreen() {
+  const { colors } = useTheme();
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={["top"]}>
       <View className="flex-row items-center justify-between px-4 pt-3 pb-4 border-b border-border/60">
@@ -23,7 +24,7 @@ export default function AboutScreen() {
           className="w-10 h-10 rounded-full items-center justify-center"
           accessibilityLabel="Go back"
         >
-          <MaterialCommunityIcons name="arrow-left" size={24} color={COLORS.text} />
+          <MaterialCommunityIcons name="arrow-left" size={24} color={colors.text} />
         </Pressable>
         <Text className="text-text text-xl font-medium">About</Text>
         <View className="w-10" />
@@ -114,7 +115,7 @@ export default function AboutScreen() {
               <MaterialCommunityIcons
                 name="file-document-outline"
                 size={20}
-                color={COLORS.text}
+                color={colors.text}
               />
               <Text className="text-text text-sm font-medium">
                 Terms &amp; Conditions
@@ -123,7 +124,7 @@ export default function AboutScreen() {
             <MaterialCommunityIcons
               name="chevron-right"
               size={20}
-              color={COLORS.textMuted}
+              color={colors.textMuted}
             />
           </Pressable>
 
@@ -137,7 +138,7 @@ export default function AboutScreen() {
               <MaterialCommunityIcons
                 name="shield-check-outline"
                 size={20}
-                color={COLORS.text}
+                color={colors.text}
               />
               <Text className="text-text text-sm font-medium">
                 Google Gemini API Terms ↗
@@ -146,7 +147,7 @@ export default function AboutScreen() {
             <MaterialCommunityIcons
               name="open-in-new"
               size={18}
-              color={COLORS.textMuted}
+              color={colors.textMuted}
             />
           </Pressable>
         </View>

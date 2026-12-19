@@ -14,7 +14,7 @@ import { formatMoney } from "../../domain/money";
 import type { CategoryKind, CategoryStatRow } from "../../domain/types";
 import { useLedgerStore } from "../../store/useLedgerStore";
 import { OverallBalanceHeader } from "../../ui/OverallBalanceHeader";
-import { COLORS } from "../../ui/theme";
+import { useTheme } from "../../ui/theme";
 import { TimeIntervalBar } from "../../ui/TimeIntervalPicker";
 
 function formatShortNumber(major: number): string {
@@ -35,6 +35,7 @@ function StatsDonutChart({
   currency: string;
   hideBalances: boolean;
 }) {
+  const { colors } = useTheme();
   const size = 236;
   const strokeWidth = 26;
   const radius = (size - strokeWidth) / 2;
@@ -54,7 +55,7 @@ function StatsDonutChart({
               cx={size / 2}
               cy={size / 2}
               r={radius}
-              stroke={COLORS.surfaceElevated}
+              stroke={colors.surfaceElevated}
               strokeWidth={strokeWidth}
               fill="transparent"
             />
@@ -134,6 +135,7 @@ function StatsDonutChart({
 }
 
 export default function StatisticsScreen() {
+  const { colors } = useTheme();
   const periodIncomeMinor = useLedgerStore((s) => s.periodIncomeMinor);
   const periodExpenseMinor = useLedgerStore((s) => s.periodExpenseMinor);
   const expenseStats = useLedgerStore((s) => s.expenseStats);
@@ -211,7 +213,7 @@ export default function StatisticsScreen() {
   );
 
   const maxBarMinor = Math.max(100, ...activeBars.map((b) => b.valueMinor));
-  const barColor = kind === "expense" ? "#F43F5E" : COLORS.income;
+  const barColor = kind === "expense" ? "#F43F5E" : colors.income;
 
   const formatWhole = (minor: number, signed = false) =>
     formatMoney(minor, settings.currency, {
@@ -298,7 +300,7 @@ export default function StatisticsScreen() {
                 ? "rgba(248, 113, 113, 0.55)"
                 : cashFlowMinor > 0
                   ? "rgba(52, 211, 153, 0.55)"
-                  : COLORS.border,
+                  : colors.border,
           }}
         >
           <Text className="text-text text-sm font-medium mb-1">Cash flow</Text>
@@ -307,10 +309,10 @@ export default function StatisticsScreen() {
             style={{
               color:
                 cashFlowMinor < 0
-                  ? COLORS.expense
+                  ? colors.expense
                   : cashFlowMinor > 0
-                    ? COLORS.income
-                    : COLORS.textMuted,
+                    ? colors.income
+                    : colors.textMuted,
             }}
           >
             {formatWhole(cashFlowMinor, true)}
@@ -336,14 +338,14 @@ export default function StatisticsScreen() {
                         y1={y}
                         x2={292}
                         y2={y}
-                        stroke={COLORS.border}
+                        stroke={colors.border}
                         strokeWidth={1}
                         strokeDasharray="3,3"
                       />
                       <SvgText
                         x={42}
                         y={y + 3}
-                        fill={COLORS.textMuted}
+                        fill={colors.textMuted}
                         fontSize={9}
                         textAnchor="end"
                       >
@@ -375,7 +377,7 @@ export default function StatisticsScreen() {
                       <SvgText
                         x={x + barW / 2}
                         y={156}
-                        fill={COLORS.textMuted}
+                        fill={colors.textMuted}
                         fontSize={9}
                         textAnchor="middle"
                       >
@@ -504,7 +506,7 @@ export default function StatisticsScreen() {
                                   width={remW}
                                   height={8}
                                   rx={4}
-                                  fill="#334155"
+                                  fill={colors.trackMuted}
                                 />
                                 <Circle
                                   cx={172}

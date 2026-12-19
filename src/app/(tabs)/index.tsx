@@ -8,12 +8,13 @@ import { formatMoney } from "../../domain/money";
 import type { AccountWithBalance } from "../../domain/types";
 import { useLedgerStore } from "../../store/useLedgerStore";
 import { OverallBalanceHeader } from "../../ui/OverallBalanceHeader";
-import { COLORS } from "../../ui/theme";
+import { useTheme } from "../../ui/theme";
 import { useSlipScanner } from "../../ui/useSlipScanner";
 
 type AccountsSubTab = "accounts" | "total";
 
 export default function AccountsScreen() {
+  const { colors, themeVars } = useTheme();
   const accounts = useLedgerStore((s) => s.accounts);
   const settings = useLedgerStore((s) => s.settings);
   const openNewEntry = useLedgerStore((s) => s.openNewEntry);
@@ -71,10 +72,10 @@ export default function AccountsScreen() {
   const renderAccountCard = (acc: AccountWithBalance) => {
     const balanceColor =
       acc.balanceMinor < 0
-        ? COLORS.expense
+        ? colors.expense
         : acc.balanceMinor > 0
-          ? COLORS.income
-          : COLORS.textMuted;
+          ? colors.income
+          : colors.textMuted;
 
     return (
       <Pressable
@@ -89,17 +90,17 @@ export default function AccountsScreen() {
           <View className="relative">
             <View
               className="w-12 h-12 rounded-xl items-center justify-center"
-              style={{ backgroundColor: `${acc.color ?? COLORS.accent}1E` }}
+              style={{ backgroundColor: `${acc.color ?? colors.accent}1E` }}
             >
               <MaterialCommunityIcons
                 name={(acc.icon ?? "wallet-outline") as keyof typeof MaterialCommunityIcons.glyphMap}
                 size={23}
-                color={acc.color ?? COLORS.accent}
+                color={acc.color ?? colors.accent}
               />
             </View>
             {(acc.isDefault ?? 0) === 1 ? (
               <View className="absolute -bottom-1 -right-1">
-                <MaterialCommunityIcons name="star" size={14} color={COLORS.accent} />
+                <MaterialCommunityIcons name="star" size={14} color={colors.accent} />
               </View>
             ) : null}
           </View>
@@ -118,7 +119,7 @@ export default function AccountsScreen() {
             <MaterialCommunityIcons
               name="eye-off-outline"
               size={16}
-              color={COLORS.textMuted}
+              color={colors.textMuted}
             />
           ) : null}
         </View>
@@ -176,7 +177,7 @@ export default function AccountsScreen() {
           >
             <Text
               className="text-lg font-semibold"
-              style={{ color: isNegative ? COLORS.expense : COLORS.income }}
+              style={{ color: isNegative ? colors.expense : colors.income }}
             >
               {formatAmount(netMinor, settings.currency)}
             </Text>
@@ -240,13 +241,13 @@ export default function AccountsScreen() {
                 <MaterialCommunityIcons
                   name="information-outline"
                   size={22}
-                  color={COLORS.text}
+                  color={colors.text}
                 />
                 <Text className="text-text text-xs leading-5 flex-1">
                   Tap any account for quick actions (Edit, Operations, Top up, Transfer, Debit), or tap here to scan a slip.
                 </Text>
                 <Pressable onPress={() => setShowTip(false)} hitSlop={8}>
-                  <MaterialCommunityIcons name="close" size={18} color={COLORS.textMuted} />
+                  <MaterialCommunityIcons name="close" size={18} color={colors.textMuted} />
                 </Pressable>
               </Pressable>
             ) : null}
@@ -259,10 +260,10 @@ export default function AccountsScreen() {
                 style={{
                   color:
                     regularTotal < 0
-                      ? COLORS.expense
+                      ? colors.expense
                       : regularTotal > 0
-                        ? COLORS.income
-                        : COLORS.textMuted,
+                        ? colors.income
+                        : colors.textMuted,
                 }}
               >
                 {formatAmount(regularTotal, settings.currency)}
@@ -277,7 +278,7 @@ export default function AccountsScreen() {
               className="flex-row items-center gap-3.5 rounded-2xl p-4 border border-dashed border-border mb-6"
             >
               <View className="w-11 h-11 rounded-xl bg-surface items-center justify-center">
-                <MaterialCommunityIcons name="plus" size={22} color={COLORS.textMuted} />
+                <MaterialCommunityIcons name="plus" size={22} color={colors.textMuted} />
               </View>
               <Text className="text-text-muted text-base font-medium">
                 Add financial account
@@ -292,10 +293,10 @@ export default function AccountsScreen() {
                 style={{
                   color:
                     savingsTotal < 0
-                      ? COLORS.expense
+                      ? colors.expense
                       : savingsTotal > 0
-                        ? COLORS.income
-                        : COLORS.textMuted,
+                        ? colors.income
+                        : colors.textMuted,
                 }}
               >
                 {formatAmount(savingsTotal, settings.currency)}
@@ -310,7 +311,7 @@ export default function AccountsScreen() {
               className="flex-row items-center gap-3.5 rounded-2xl p-4 border border-dashed border-border"
             >
               <View className="w-11 h-11 rounded-xl bg-surface items-center justify-center">
-                <MaterialCommunityIcons name="plus" size={22} color={COLORS.textMuted} />
+                <MaterialCommunityIcons name="plus" size={22} color={colors.textMuted} />
               </View>
               <Text className="text-text-muted text-base font-medium">
                 Add savings account
@@ -335,7 +336,7 @@ export default function AccountsScreen() {
         className="absolute bottom-5 right-5 w-14 h-14 rounded-2xl bg-accent items-center justify-center shadow-lg"
         accessibilityLabel="Add transaction"
       >
-        <MaterialCommunityIcons name="plus" size={28} color={COLORS.bg} />
+        <MaterialCommunityIcons name="plus" size={28} color={colors.bg} />
       </Pressable>
 
       {/* Account Quick-Action Bottom Sheet (exact Screenshot 5!) */}
@@ -346,6 +347,7 @@ export default function AccountsScreen() {
         onRequestClose={() => setSelectedAccountId(null)}
       >
         <Pressable
+          style={themeVars}
           className="flex-1 bg-black/70 justify-end"
           onPress={() => setSelectedAccountId(null)}
         >
@@ -361,13 +363,13 @@ export default function AccountsScreen() {
                     <View
                       className="w-12 h-12 rounded-xl items-center justify-center"
                       style={{
-                        backgroundColor: `${selectedAccount.color ?? COLORS.accent}20`,
+                        backgroundColor: `${selectedAccount.color ?? colors.accent}20`,
                       }}
                     >
                       <MaterialCommunityIcons
                         name={(selectedAccount.icon ?? "wallet-outline") as keyof typeof MaterialCommunityIcons.glyphMap}
                         size={23}
-                        color={selectedAccount.color ?? COLORS.accent}
+                        color={selectedAccount.color ?? colors.accent}
                       />
                     </View>
                     <Text className="text-text text-xl font-medium">
@@ -384,8 +386,8 @@ export default function AccountsScreen() {
                       size={22}
                       color={
                         (selectedAccount.isDefault ?? 0) === 1
-                          ? COLORS.accent
-                          : COLORS.textMuted
+                          ? colors.accent
+                          : colors.textMuted
                       }
                     />
                   </Pressable>
@@ -399,10 +401,10 @@ export default function AccountsScreen() {
                   style={{
                     color:
                       selectedAccount.balanceMinor < 0
-                        ? COLORS.expense
+                        ? colors.expense
                         : selectedAccount.balanceMinor > 0
-                          ? COLORS.income
-                          : COLORS.textMuted,
+                          ? colors.income
+                          : colors.textMuted,
                   }}
                 >
                   {formatAmount(
@@ -447,7 +449,7 @@ export default function AccountsScreen() {
                       <MaterialCommunityIcons
                         name="archive-arrow-down-outline"
                         size={24}
-                        color={COLORS.textMuted}
+                        color={colors.textMuted}
                       />
                     </View>
                     <Text className="text-text text-xs font-medium text-center">
@@ -493,7 +495,7 @@ export default function AccountsScreen() {
                       <MaterialCommunityIcons
                         name="arrow-down"
                         size={24}
-                        color={COLORS.income}
+                        color={colors.income}
                       />
                     </View>
                     <Text className="text-text text-xs font-medium">Top up</Text>
@@ -514,7 +516,7 @@ export default function AccountsScreen() {
                       <MaterialCommunityIcons
                         name="arrow-right"
                         size={24}
-                        color={COLORS.warning}
+                        color={colors.warning}
                       />
                     </View>
                     <Text className="text-text text-xs font-medium">Transfer</Text>
@@ -535,7 +537,7 @@ export default function AccountsScreen() {
                       <MaterialCommunityIcons
                         name="arrow-up"
                         size={24}
-                        color={COLORS.expense}
+                        color={colors.expense}
                       />
                     </View>
                     <Text className="text-text text-xs font-medium">Debit</Text>

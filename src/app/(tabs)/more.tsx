@@ -19,7 +19,7 @@ import {
 import { getGeminiApiKey } from "../../store/secureKey";
 import { useLedgerStore } from "../../store/useLedgerStore";
 import { CalibrationChart } from "../../ui/CalibrationChart";
-import { COLORS } from "../../ui/theme";
+import { useTheme } from "../../ui/theme";
 
 const CURRENCY_OPTIONS = ["LKR", "USD", "EUR", "GBP", "INR", "AUD", "SGD"] as const;
 
@@ -40,6 +40,7 @@ function SubScreenHeader({
   title: string;
   onBack: () => void;
 }) {
+  const { colors } = useTheme();
   return (
     <View className="flex-row items-center justify-between px-4 pt-3 pb-4 border-b border-border/60">
       <Pressable
@@ -47,7 +48,7 @@ function SubScreenHeader({
         className="w-10 h-10 rounded-full items-center justify-center"
         accessibilityLabel="Go back"
       >
-        <MaterialCommunityIcons name="arrow-left" size={24} color={COLORS.text} />
+        <MaterialCommunityIcons name="arrow-left" size={24} color={colors.text} />
       </Pressable>
       <Text className="text-text text-xl font-medium">{title}</Text>
       <View className="w-10" />
@@ -72,6 +73,7 @@ function MenuRow({
   onPress: () => void;
   destructive?: boolean;
 }) {
+  const { colors } = useTheme();
   return (
     <Pressable
       onPress={onPress}
@@ -81,7 +83,7 @@ function MenuRow({
         <MaterialCommunityIcons
           name={icon}
           size={24}
-          color={destructive ? COLORS.expense : COLORS.text}
+          color={destructive ? colors.expense : colors.text}
         />
       </View>
       <View className="flex-1">
@@ -120,13 +122,14 @@ function MenuRow({
       <MaterialCommunityIcons
         name="chevron-right"
         size={20}
-        color={COLORS.textMuted}
+        color={colors.textMuted}
       />
     </Pressable>
   );
 }
 
 export default function MoreScreen() {
+  const { colors, isDark } = useTheme();
   const settings = useLedgerStore((s) => s.settings);
   const hasApiKey = useLedgerStore((s) => s.hasApiKey);
   const apiKeySource = useLedgerStore((s) => s.apiKeySource);
@@ -264,8 +267,22 @@ export default function MoreScreen() {
   if (section === "menu") {
     return (
       <SafeAreaView className="flex-1 bg-bg" edges={["top"]}>
-        <View className="px-5 pt-4 pb-3 border-b border-border/60">
+        <View className="flex-row items-center justify-between px-5 pt-4 pb-3 border-b border-border/60">
+          <View className="w-10" />
           <Text className="text-text text-xl font-semibold text-center">More</Text>
+          <Pressable
+            onPress={() =>
+              void updateSettings({ themeMode: isDark ? "light" : "dark" })
+            }
+            className="w-10 h-10 rounded-full items-center justify-center"
+            accessibilityLabel="Toggle light and dark theme"
+          >
+            <MaterialCommunityIcons
+              name={isDark ? "weather-sunny" : "weather-night"}
+              size={22}
+              color={colors.accent}
+            />
+          </Pressable>
         </View>
 
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}>
@@ -378,14 +395,14 @@ export default function MoreScreen() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   placeholder={hasApiKey ? "Paste new key to replace" : "Paste your AIza... key"}
-                  placeholderTextColor={COLORS.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   className="flex-1 text-text text-sm py-3"
                 />
                 <Pressable onPress={() => setShowKeyInput((v) => !v)} className="p-1">
                   <MaterialCommunityIcons
                     name={showKeyInput ? "eye-off-outline" : "eye-outline"}
                     size={19}
-                    color={COLORS.textMuted}
+                    color={colors.textMuted}
                   />
                 </Pressable>
               </View>
@@ -491,8 +508,8 @@ export default function MoreScreen() {
               <Switch
                 value={settings.fewShotEnabled}
                 onValueChange={(v) => void updateSettings({ fewShotEnabled: v })}
-                trackColor={{ false: COLORS.border, true: COLORS.accent }}
-                thumbColor={COLORS.text}
+                trackColor={{ false: colors.border, true: colors.accent }}
+                thumbColor={colors.text}
               />
             </View>
 
@@ -510,8 +527,8 @@ export default function MoreScreen() {
                 onValueChange={(v) =>
                   void updateSettings({ selfConsistencyEnabled: v })
                 }
-                trackColor={{ false: COLORS.border, true: COLORS.accent }}
-                thumbColor={COLORS.text}
+                trackColor={{ false: colors.border, true: colors.accent }}
+                thumbColor={colors.text}
               />
             </View>
 
@@ -609,10 +626,10 @@ export default function MoreScreen() {
                 <View className="flex-row justify-between">
                   {(
                     [
-                      ["Memory", aiQuality.categorySources.memory, COLORS.income],
-                      ["Few-shot", aiQuality.categorySources.fewshot, COLORS.accent],
-                      ["Model", aiQuality.categorySources.model, COLORS.text],
-                      ["Fallback", aiQuality.categorySources.fallback, COLORS.warning],
+                      ["Memory", aiQuality.categorySources.memory, colors.income],
+                      ["Few-shot", aiQuality.categorySources.fewshot, colors.accent],
+                      ["Model", aiQuality.categorySources.model, colors.text],
+                      ["Fallback", aiQuality.categorySources.fallback, colors.warning],
                     ] as const
                   ).map(([label, count, color]) => (
                     <View key={label} className="items-center">
@@ -692,7 +709,7 @@ export default function MoreScreen() {
                 <MaterialCommunityIcons
                   name="image-remove"
                   size={24}
-                  color={COLORS.text}
+                  color={colors.text}
                 />
               </View>
               <View className="flex-1">
@@ -754,6 +771,60 @@ export default function MoreScreen() {
     <SafeAreaView className="flex-1 bg-bg" edges={["top"]}>
       <SubScreenHeader title="Settings" onBack={() => setSection("menu")} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}>
+        {/* Appearance (Light / Dark / System) */}
+        <View className="py-5 border-b border-border/80">
+          <View className="flex-row items-center gap-4 mb-3">
+            <View className="w-8 items-center">
+              <MaterialCommunityIcons
+                name="theme-light-dark"
+                size={24}
+                color={colors.text}
+              />
+            </View>
+            <View className="flex-1">
+              <Text className="text-text text-base font-medium">Appearance</Text>
+              <Text className="text-text-muted text-xs mt-0.5 capitalize">
+                Theme mode: {settings.themeMode}
+              </Text>
+            </View>
+          </View>
+          <View className="flex-row gap-2 pl-12">
+            {(
+              [
+                ["dark", "Dark", "weather-night"],
+                ["light", "Light", "weather-sunny"],
+                ["system", "System", "cellphone-cog"],
+              ] as const
+            ).map(([mode, label, icon]) => {
+              const active = settings.themeMode === mode;
+              return (
+                <Pressable
+                  key={mode}
+                  onPress={() => void updateSettings({ themeMode: mode })}
+                  className={`flex-1 flex-row items-center justify-center gap-1.5 py-2.5 rounded-xl border ${
+                    active
+                      ? "bg-surface-active border-accent"
+                      : "bg-surface border-border"
+                  }`}
+                >
+                  <MaterialCommunityIcons
+                    name={icon}
+                    size={16}
+                    color={active ? colors.accent : colors.textMuted}
+                  />
+                  <Text
+                    className={`text-xs font-semibold ${
+                      active ? "text-accent" : "text-text"
+                    }`}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
         {/* Formatting / Main Currency */}
         <View className="py-5 border-b border-border/80">
           <View className="flex-row items-center gap-4 mb-3">
@@ -761,7 +832,7 @@ export default function MoreScreen() {
               <MaterialCommunityIcons
                 name="format-text-variant"
                 size={24}
-                color={COLORS.text}
+                color={colors.text}
               />
             </View>
             <View className="flex-1">
@@ -803,7 +874,7 @@ export default function MoreScreen() {
             <MaterialCommunityIcons
               name="calendar-month-outline"
               size={24}
-              color={COLORS.text}
+              color={colors.text}
             />
           </View>
           <View className="flex-1">
@@ -845,7 +916,7 @@ export default function MoreScreen() {
             <MaterialCommunityIcons
               name="eye-outline"
               size={24}
-              color={COLORS.text}
+              color={colors.text}
             />
           </View>
           <View className="flex-1">
@@ -857,8 +928,8 @@ export default function MoreScreen() {
           <Switch
             value={settings.hideBalances}
             onValueChange={(v) => void updateSettings({ hideBalances: v })}
-            trackColor={{ false: COLORS.border, true: COLORS.accent }}
-            thumbColor={COLORS.text}
+            trackColor={{ false: colors.border, true: colors.accent }}
+            thumbColor={colors.text}
           />
         </View>
       </ScrollView>

@@ -18,7 +18,7 @@ import Svg, { Circle, Rect } from "react-native-svg";
 import { formatMoney, parseMajorInput } from "../domain/money";
 import type { BudgetPeriod, BudgetWithProgress } from "../domain/types";
 import { useLedgerStore } from "../store/useLedgerStore";
-import { COLORS } from "../ui/theme";
+import { useTheme } from "../ui/theme";
 import { TimeIntervalBar } from "../ui/TimeIntervalPicker";
 
 const PERIOD_META: Record<
@@ -50,6 +50,7 @@ function PeriodCalendarBadge({ text }: { text: string }) {
 }
 
 export default function BudgetsScreen() {
+  const { colors } = useTheme();
   const budgets = useLedgerStore((s) => s.budgets);
   const categories = useLedgerStore((s) => s.categories);
   const settings = useLedgerStore((s) => s.settings);
@@ -189,7 +190,7 @@ export default function BudgetsScreen() {
             className="w-10 h-10 rounded-full items-center justify-center"
             accessibilityLabel="Back to budgets"
           >
-            <MaterialCommunityIcons name="arrow-left" size={24} color={COLORS.text} />
+            <MaterialCommunityIcons name="arrow-left" size={24} color={colors.text} />
           </Pressable>
           <Text className="text-text text-xl font-medium">
             {editingId ? "Edit budget" : "New budget"}
@@ -213,7 +214,7 @@ export default function BudgetsScreen() {
                 value={title}
                 onChangeText={setTitle}
                 placeholder="e.g. Monthly essentials"
-                placeholderTextColor={COLORS.textMuted}
+                placeholderTextColor={colors.textMuted}
                 className="bg-surface text-text text-base rounded-xl px-4 py-3 border border-border"
               />
             </View>
@@ -303,7 +304,7 @@ export default function BudgetsScreen() {
                             : "checkbox-blank-circle-outline"
                         }
                         size={23}
-                        color={selected ? COLORS.accent : COLORS.border}
+                        color={selected ? colors.accent : colors.border}
                       />
                     </Pressable>
                   );
@@ -330,7 +331,7 @@ export default function BudgetsScreen() {
                   onChangeText={setAmountText}
                   keyboardType="decimal-pad"
                   placeholder="8,000"
-                  placeholderTextColor={COLORS.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   className="text-accent text-xl font-semibold text-right min-w-[100px] py-1"
                 />
                 <Text className="text-accent text-xl font-semibold">{currency}</Text>
@@ -350,9 +351,9 @@ export default function BudgetsScreen() {
                 <Pressable
                   onPress={handleDelete}
                   className="w-full py-4 rounded-full items-center justify-center"
-                  style={{ backgroundColor: "#991B1B" }}
+                  style={{ backgroundColor: colors.deleteBtnBg }}
                 >
-                  <Text className="text-text font-bold text-base">Delete</Text>
+                  <Text className="text-white font-bold text-base">Delete</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -380,7 +381,7 @@ export default function BudgetsScreen() {
           className="w-10 h-10 rounded-full items-center justify-center"
           accessibilityLabel="Go back"
         >
-          <MaterialCommunityIcons name="arrow-left" size={24} color={COLORS.text} />
+          <MaterialCommunityIcons name="arrow-left" size={24} color={colors.text} />
         </Pressable>
         <Text className="text-text text-xl font-medium">Budgets</Text>
         <Pressable
@@ -388,7 +389,7 @@ export default function BudgetsScreen() {
           className="w-10 h-10 rounded-full items-center justify-center"
           accessibilityLabel="Create budget"
         >
-          <MaterialCommunityIcons name="plus" size={26} color={COLORS.text} />
+          <MaterialCommunityIcons name="plus" size={26} color={colors.text} />
         </Pressable>
       </View>
 
@@ -404,7 +405,7 @@ export default function BudgetsScreen() {
               <MaterialCommunityIcons
                 name="piggy-bank-outline"
                 size={32}
-                color={COLORS.accent}
+                color={colors.accent}
               />
             </View>
             <Text className="text-text text-lg font-semibold mb-1.5">
@@ -448,7 +449,7 @@ export default function BudgetsScreen() {
                     <Text
                       className="text-base font-semibold mt-0.5"
                       style={{
-                        color: groupRemaining < 0 ? COLORS.expense : COLORS.income,
+                        color: groupRemaining < 0 ? colors.expense : colors.income,
                       }}
                     >
                       {formatAmount(groupRemaining, curr)}
@@ -462,10 +463,10 @@ export default function BudgetsScreen() {
                     const pct = Math.min(100, Math.max(0, budget.percentage));
                     const fillWidth = pct > 0 ? Math.max(12, (pct / 100) * 200) : 0;
                     const barColor = budget.isOverBudget
-                      ? COLORS.expense
+                      ? colors.expense
                       : pct >= 85
-                        ? COLORS.warning
-                        : COLORS.income;
+                        ? colors.warning
+                        : colors.income;
 
                     return (
                       <Pressable
@@ -507,7 +508,7 @@ export default function BudgetsScreen() {
                             width={200}
                             height={12}
                             rx={6}
-                            fill="#334155"
+                            fill={colors.trackMuted}
                           />
                           {fillWidth > 0 ? (
                             <Rect
@@ -523,7 +524,7 @@ export default function BudgetsScreen() {
                             cx={194}
                             cy={7}
                             r={2.3}
-                            fill={budget.isOverBudget ? COLORS.expense : COLORS.income}
+                            fill={budget.isOverBudget ? colors.expense : colors.income}
                           />
                         </Svg>
 
@@ -531,7 +532,7 @@ export default function BudgetsScreen() {
                           <Text
                             className="text-base font-semibold"
                             style={{
-                              color: budget.isOverBudget ? COLORS.expense : COLORS.income,
+                              color: budget.isOverBudget ? colors.expense : colors.income,
                             }}
                           >
                             {budget.isOverBudget

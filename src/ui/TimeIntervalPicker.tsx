@@ -9,7 +9,7 @@ import {
 } from "../domain/dates";
 import { useLedgerStore } from "../store/useLedgerStore";
 import { CalendarPickerModal } from "./CalendarPickerModal";
-import { COLORS } from "./theme";
+import { useTheme } from "./theme";
 
 function CalendarBadgeIcon({ text, active }: { text: string; active: boolean }) {
   return (
@@ -25,6 +25,7 @@ function CalendarBadgeIcon({ text, active }: { text: string; active: boolean }) 
 }
 
 export function TimeIntervalBar() {
+  const { colors, themeVars } = useTheme();
   const interval = useLedgerStore((s) => s.interval);
   const paydayStartDay = useLedgerStore((s) => s.settings.paydayStartDay);
   const updateSettings = useLedgerStore((s) => s.updateSettings);
@@ -70,7 +71,7 @@ export function TimeIntervalBar() {
           <MaterialCommunityIcons
             name="chevron-left"
             size={20}
-            color={canStep ? COLORS.textMuted : COLORS.border}
+            color={canStep ? colors.textMuted : colors.border}
           />
         </Pressable>
 
@@ -82,7 +83,7 @@ export function TimeIntervalBar() {
           className="flex-row items-center gap-1 px-3 py-1.5 rounded-xl"
         >
           <Text className="text-text text-sm font-medium">{bounds.label}</Text>
-          <MaterialCommunityIcons name="menu-down" size={18} color={COLORS.textMuted} />
+          <MaterialCommunityIcons name="menu-down" size={18} color={colors.textMuted} />
         </Pressable>
 
         <Pressable
@@ -99,7 +100,7 @@ export function TimeIntervalBar() {
           <MaterialCommunityIcons
             name="chevron-right"
             size={20}
-            color={canStep ? COLORS.textMuted : COLORS.border}
+            color={canStep ? colors.textMuted : colors.border}
           />
         </Pressable>
       </View>
@@ -111,6 +112,7 @@ export function TimeIntervalBar() {
         onRequestClose={() => setModalOpen(false)}
       >
         <Pressable
+          style={themeVars}
           className="flex-1 bg-black/75 items-center justify-center px-5"
           onPress={() => setModalOpen(false)}
         >
@@ -130,13 +132,13 @@ export function TimeIntervalBar() {
                 <MaterialCommunityIcons
                   name="information-outline"
                   size={20}
-                  color={COLORS.text}
+                  color={colors.text}
                 />
                 <Text className="text-text text-xs leading-4 flex-1">
                   Your month can start on payday (day {paydayStartDay}) instead of the 1st. Tap to set it up.
                 </Text>
                 <Pressable onPress={() => setShowPaydayTip(false)} hitSlop={8}>
-                  <MaterialCommunityIcons name="close" size={18} color={COLORS.textMuted} />
+                  <MaterialCommunityIcons name="close" size={18} color={colors.textMuted} />
                 </Pressable>
               </Pressable>
             ) : null}
