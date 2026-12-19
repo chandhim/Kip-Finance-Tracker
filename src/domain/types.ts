@@ -42,6 +42,10 @@ export interface Account {
   icon: string | null;
   color: string | null;
   archived: number;
+  description?: string | null;
+  creditLimitMinor?: number;
+  includeInOverall?: number;
+  isDefault?: number;
 }
 
 export interface AccountWithBalance extends Account {

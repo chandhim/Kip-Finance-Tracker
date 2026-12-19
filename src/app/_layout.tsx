@@ -31,6 +31,8 @@ export default function RootLayout() {
           >
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="budgets" />
+            <Stack.Screen name="change-account" />
+            <Stack.Screen name="account-operations" />
           </Stack>
           <EntrySheet />
           <ConsentModal />

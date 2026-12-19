@@ -19,6 +19,10 @@ export const accounts = sqliteTable(
     icon: text("icon"),
     color: text("color"),
     archived: integer("archived").notNull().default(0),
+    description: text("description"),
+    creditLimitMinor: integer("credit_limit_minor").notNull().default(0),
+    includeInOverall: integer("include_in_overall").notNull().default(1),
+    isDefault: integer("is_default").notNull().default(0),
   },
   (table) => [
     check(

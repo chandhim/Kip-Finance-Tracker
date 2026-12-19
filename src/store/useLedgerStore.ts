@@ -141,8 +141,12 @@ interface LedgerState {
     name: string;
     groupType: AccountGroupType;
     openingBalanceMinor: number;
+    currency?: string;
     icon?: string;
     color?: string;
+    description?: string | null;
+    creditLimitMinor?: number;
+    includeInOverall?: number;
   }) => void;
   updateAccount: (
     id: string,
@@ -150,9 +154,17 @@ interface LedgerState {
       name?: string;
       groupType?: AccountGroupType;
       openingBalanceMinor?: number;
+      currency?: string;
+      icon?: string;
+      color?: string;
       archived?: number;
+      description?: string | null;
+      creditLimitMinor?: number;
+      includeInOverall?: number;
+      isDefault?: number;
     },
   ) => void;
+  deleteAccount: (id: string) => boolean;
   createCategory: (input: {
     name: string;
     kind: CategoryKind;
@@ -323,7 +335,9 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
       start: bounds.start,
       end: bounds.end,
     });
-    const netBalanceMinor = accounts.reduce((sum, a) => sum + a.balanceMinor, 0);
+    const netBalanceMinor = accounts
+      .filter((a) => (a.includeInOverall ?? 1) === 1)
+      .reduce((sum, a) => sum + a.balanceMinor, 0);
     const periodTotals = repo.getPeriodTotals({
       start: bounds.start,
       end: bounds.end,
@@ -691,7 +705,7 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
   createAccount: (input) => {
     getRepository().createAccount({
       ...input,
-      currency: get().settings.currency,
+      currency: input.currency ?? get().settings.currency,
     });
     get().refreshData();
     get().showToast(`Account "${input.name}" created`, "success");
@@ -701,9 +715,24 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
     getRepository().updateAccount(id, patch);
     get().refreshData();
     get().showToast(
-      patch.archived === 1 ? "Account archived" : "Account updated",
+      patch.archived === 1 ? "Account moved to archive" : "Account updated",
       "success",
     );
+  },
+
+  deleteAccount: (id) => {
+    try {
+      getRepository().deleteAccount(id);
+      get().refreshData();
+      get().showToast("Account deleted", "info");
+      return true;
+    } catch (err) {
+      get().showToast(
+        err instanceof Error ? err.message : "Could not delete account",
+        "warning",
+      );
+      return false;
+    }
   },
 
   createCategory: (input) => {

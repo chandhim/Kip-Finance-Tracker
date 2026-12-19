@@ -146,7 +146,31 @@ export class SlipLedgerRepository {
     for (const stmt of SCHEMA_V1_STATEMENTS) {
       this.driver.exec(stmt);
     }
+    this.ensureAccountUpgradeColumns();
     this.seedDefaults();
+  }
+
+  private ensureAccountUpgradeColumns(): void {
+    const cols = this.driver.getAll<{ name: string }>(`PRAGMA table_info(accounts)`);
+    const existing = new Set(cols.map((c) => c.name));
+    if (!existing.has("description")) {
+      this.driver.exec(`ALTER TABLE accounts ADD COLUMN description TEXT;`);
+    }
+    if (!existing.has("credit_limit_minor")) {
+      this.driver.exec(
+        `ALTER TABLE accounts ADD COLUMN credit_limit_minor INTEGER NOT NULL DEFAULT 0;`,
+      );
+    }
+    if (!existing.has("include_in_overall")) {
+      this.driver.exec(
+        `ALTER TABLE accounts ADD COLUMN include_in_overall INTEGER NOT NULL DEFAULT 1;`,
+      );
+    }
+    if (!existing.has("is_default")) {
+      this.driver.exec(
+        `ALTER TABLE accounts ADD COLUMN is_default INTEGER NOT NULL DEFAULT 0;`,
+      );
+    }
   }
 
   public seedDefaults(): void {
@@ -194,6 +218,10 @@ export class SlipLedgerRepository {
       icon: string | null;
       color: string | null;
       archived: number;
+      description: string | null;
+      credit_limit_minor: number;
+      include_in_overall: number;
+      is_default: number;
       balance_minor: number;
     }>(
       `SELECT
@@ -205,6 +233,10 @@ export class SlipLedgerRepository {
         a.icon,
         a.color,
         a.archived,
+        a.description,
+        a.credit_limit_minor,
+        a.include_in_overall,
+        a.is_default,
         a.opening_balance_minor
           + COALESCE((SELECT SUM(t.amount_minor) FROM transactions t WHERE t.account_id = a.id AND t.type = 'income'), 0)
           - COALESCE((SELECT SUM(t.amount_minor) FROM transactions t WHERE t.account_id = a.id AND t.type = 'expense'), 0)
@@ -213,7 +245,7 @@ export class SlipLedgerRepository {
           AS balance_minor
       FROM accounts a
       ${whereClause}
-      ORDER BY a.group_type ASC, a.name ASC`,
+      ORDER BY a.group_type ASC, a.is_default DESC, a.name ASC`,
     );
 
     return rows.map((r) => ({
@@ -225,13 +257,99 @@ export class SlipLedgerRepository {
       icon: r.icon,
       color: r.color,
       archived: r.archived,
+      description: r.description ?? null,
+      creditLimitMinor: r.credit_limit_minor ?? 0,
+      includeInOverall: r.include_in_overall ?? 1,
+      isDefault: r.is_default ?? 0,
       balanceMinor: r.balance_minor,
     }));
   }
 
   public getNetBalanceMinor(): number {
     const accounts = this.getAccountsWithBalances(false);
-    return accounts.reduce((sum, a) => sum + a.balanceMinor, 0);
+    return accounts
+      .filter((a) => (a.includeInOverall ?? 1) === 1)
+      .reduce((sum, a) => sum + a.balanceMinor, 0);
+  }
+
+  public getAccountPeriodSummary(
+    accountId: string,
+    bounds?: { start: string | null; end: string | null },
+  ): {
+    openingBalanceMinor: number;
+    closingBalanceMinor: number;
+    periodDeltaMinor: number;
+    operationCount: number;
+  } {
+    const acc = this.driver.getFirst<{ opening_balance_minor: number }>(
+      `SELECT opening_balance_minor FROM accounts WHERE id = ?`,
+      [accountId],
+    );
+    const baseOpening = acc?.opening_balance_minor ?? 0;
+
+    const deltaBefore = (dateLimit: string | null): number => {
+      if (!dateLimit) return 0;
+      const r = this.driver.getFirst<{ delta: number | null }>(
+        `SELECT
+          SUM(CASE
+            WHEN account_id = ? AND type = 'income' THEN amount_minor
+            WHEN account_id = ? AND type = 'expense' THEN -amount_minor
+            WHEN account_id = ? AND type = 'transfer' THEN -amount_minor
+            WHEN to_account_id = ? AND type = 'transfer' THEN amount_minor
+            ELSE 0
+          END) AS delta
+         FROM transactions
+         WHERE (account_id = ? OR to_account_id = ?) AND occurred_at < ?`,
+        [accountId, accountId, accountId, accountId, accountId, accountId, dateLimit],
+      );
+      return r?.delta ?? 0;
+    };
+
+    const openingBalanceMinor = baseOpening + deltaBefore(bounds?.start ?? null);
+
+    const where: string[] = ["(account_id = ? OR to_account_id = ?)"];
+    const params: SqlParam[] = [
+      accountId,
+      accountId,
+      accountId,
+      accountId,
+      accountId,
+      accountId,
+    ];
+    if (bounds?.start) {
+      where.push("occurred_at >= ?");
+      params.push(bounds.start);
+    }
+    if (bounds?.end) {
+      where.push("occurred_at <= ?");
+      params.push(bounds.end);
+    }
+
+    const periodRow = this.driver.getFirst<{
+      delta: number | null;
+      cnt: number;
+    }>(
+      `SELECT
+        SUM(CASE
+          WHEN account_id = ? AND type = 'income' THEN amount_minor
+          WHEN account_id = ? AND type = 'expense' THEN -amount_minor
+          WHEN account_id = ? AND type = 'transfer' THEN -amount_minor
+          WHEN to_account_id = ? AND type = 'transfer' THEN amount_minor
+          ELSE 0
+        END) AS delta,
+        COUNT(id) AS cnt
+       FROM transactions
+       WHERE ${where.join(" AND ")}`,
+      params,
+    );
+
+    const periodDeltaMinor = periodRow?.delta ?? 0;
+    return {
+      openingBalanceMinor,
+      closingBalanceMinor: openingBalanceMinor + periodDeltaMinor,
+      periodDeltaMinor,
+      operationCount: periodRow?.cnt ?? 0,
+    };
   }
 
   public createAccount(input: {
@@ -242,6 +360,10 @@ export class SlipLedgerRepository {
     currency?: string;
     icon?: string | null;
     color?: string | null;
+    description?: string | null;
+    creditLimitMinor?: number;
+    includeInOverall?: number;
+    isDefault?: number;
   }): Account {
     const id = input.id ?? generateId("acc");
     const account: Account = {
@@ -250,13 +372,19 @@ export class SlipLedgerRepository {
       groupType: input.groupType,
       openingBalanceMinor: input.openingBalanceMinor ?? 0,
       currency: input.currency ?? "LKR",
-      icon: input.icon ?? "wallet",
+      icon: input.icon ?? "wallet-outline",
       color: input.color ?? "#A8C7FA",
       archived: 0,
+      description: input.description ?? null,
+      creditLimitMinor: Math.max(0, input.creditLimitMinor ?? 0),
+      includeInOverall: input.includeInOverall ?? 1,
+      isDefault: input.isDefault ?? 0,
     };
     this.driver.run(
-      `INSERT INTO accounts (id, name, group_type, opening_balance_minor, currency, icon, color, archived)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 0)`,
+      `INSERT INTO accounts (
+        id, name, group_type, opening_balance_minor, currency, icon, color, archived,
+        description, credit_limit_minor, include_in_overall, is_default
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
       [
         account.id,
         account.name,
@@ -265,6 +393,10 @@ export class SlipLedgerRepository {
         account.currency,
         account.icon,
         account.color,
+        account.description ?? null,
+        account.creditLimitMinor ?? 0,
+        account.includeInOverall ?? 1,
+        account.isDefault ?? 0,
       ],
     );
     return account;
@@ -272,7 +404,22 @@ export class SlipLedgerRepository {
 
   public updateAccount(
     id: string,
-    patch: Partial<Pick<Account, "name" | "groupType" | "openingBalanceMinor" | "icon" | "color" | "archived">>,
+    patch: Partial<
+      Pick<
+        Account,
+        | "name"
+        | "groupType"
+        | "openingBalanceMinor"
+        | "currency"
+        | "icon"
+        | "color"
+        | "archived"
+        | "description"
+        | "creditLimitMinor"
+        | "includeInOverall"
+        | "isDefault"
+      >
+    >,
   ): void {
     const sets: string[] = [];
     const params: SqlParam[] = [];
@@ -288,6 +435,10 @@ export class SlipLedgerRepository {
       sets.push("opening_balance_minor = ?");
       params.push(patch.openingBalanceMinor);
     }
+    if (patch.currency !== undefined) {
+      sets.push("currency = ?");
+      params.push(patch.currency);
+    }
     if (patch.icon !== undefined) {
       sets.push("icon = ?");
       params.push(patch.icon);
@@ -300,11 +451,40 @@ export class SlipLedgerRepository {
       sets.push("archived = ?");
       params.push(patch.archived);
     }
+    if (patch.description !== undefined) {
+      sets.push("description = ?");
+      params.push(patch.description ? patch.description.trim() : null);
+    }
+    if (patch.creditLimitMinor !== undefined) {
+      sets.push("credit_limit_minor = ?");
+      params.push(Math.max(0, patch.creditLimitMinor));
+    }
+    if (patch.includeInOverall !== undefined) {
+      sets.push("include_in_overall = ?");
+      params.push(patch.includeInOverall);
+    }
+    if (patch.isDefault !== undefined) {
+      sets.push("is_default = ?");
+      params.push(patch.isDefault);
+    }
     if (sets.length === 0) {
       return;
     }
     params.push(id);
     this.driver.run(`UPDATE accounts SET ${sets.join(", ")} WHERE id = ?`, params);
+  }
+
+  public deleteAccount(id: string): void {
+    const linked = this.driver.getFirst<{ cnt: number }>(
+      `SELECT COUNT(id) AS cnt FROM transactions WHERE account_id = ? OR to_account_id = ?`,
+      [id, id],
+    );
+    if ((linked?.cnt ?? 0) > 0) {
+      throw new Error(
+        "This account has transactions. Move it to archive instead, or delete its transactions first.",
+      );
+    }
+    this.driver.run(`DELETE FROM accounts WHERE id = ?`, [id]);
   }
 
   // ---------------------------------------------------------------------------

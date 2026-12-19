@@ -14,7 +14,11 @@ export const SCHEMA_V1_STATEMENTS: readonly string[] = [
     currency TEXT NOT NULL DEFAULT 'LKR',
     icon TEXT,
     color TEXT,
-    archived INTEGER NOT NULL DEFAULT 0
+    archived INTEGER NOT NULL DEFAULT 0,
+    description TEXT,
+    credit_limit_minor INTEGER NOT NULL DEFAULT 0,
+    include_in_overall INTEGER NOT NULL DEFAULT 1,
+    is_default INTEGER NOT NULL DEFAULT 0
   );`,
   `CREATE TABLE IF NOT EXISTS categories (
     id TEXT PRIMARY KEY,

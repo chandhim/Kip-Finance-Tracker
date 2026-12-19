@@ -1,9 +1,11 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
 import React, { useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { formatMoney, parseMajorInput } from "../../domain/money";
-import type { AccountGroupType, AccountWithBalance } from "../../domain/types";
+import { formatMoney } from "../../domain/money";
+import type { AccountWithBalance } from "../../domain/types";
 import { useLedgerStore } from "../../store/useLedgerStore";
 import { OverallBalanceHeader } from "../../ui/OverallBalanceHeader";
 import { COLORS } from "../../ui/theme";
@@ -15,7 +17,6 @@ export default function AccountsScreen() {
   const accounts = useLedgerStore((s) => s.accounts);
   const settings = useLedgerStore((s) => s.settings);
   const openNewEntry = useLedgerStore((s) => s.openNewEntry);
-  const createAccount = useLedgerStore((s) => s.createAccount);
   const updateAccount = useLedgerStore((s) => s.updateAccount);
   const showToast = useLedgerStore((s) => s.showToast);
 
@@ -23,11 +24,11 @@ export default function AccountsScreen() {
 
   const [subTab, setSubTab] = useState<AccountsSubTab>("accounts");
   const [showTip, setShowTip] = useState(true);
-  const [addModalOpen, setAddModalOpen] = useState(false);
-  const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [groupType, setGroupType] = useState<AccountGroupType>("account");
-  const [openingText, setOpeningText] = useState("0");
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+
+  const selectedAccount = selectedAccountId
+    ? accounts.find((a) => a.id === selectedAccountId) ?? null
+    : null;
 
   const regularAccounts = accounts.filter((a) => a.groupType === "account");
   const savingsAccounts = accounts.filter((a) => a.groupType === "savings");
@@ -35,81 +36,37 @@ export default function AccountsScreen() {
   const regularTotal = regularAccounts.reduce((s, a) => s + a.balanceMinor, 0);
   const savingsTotal = savingsAccounts.reduce((s, a) => s + a.balanceMinor, 0);
 
-  const openAddModal = (defaultGroup: AccountGroupType) => {
-    setEditingAccountId(null);
-    setGroupType(defaultGroup);
-    setName("");
-    setOpeningText("0");
-    setAddModalOpen(true);
-  };
-
-  const openEditModal = (acc: AccountWithBalance) => {
-    setEditingAccountId(acc.id);
-    setGroupType(acc.groupType);
-    setName(acc.name);
-    setOpeningText((acc.openingBalanceMinor / 100).toFixed(2).replace(/\.00$/, ""));
-    setAddModalOpen(true);
-  };
-
-  const handleSaveAccount = () => {
-    if (!name.trim()) {
-      showToast("Account name is required.", "error");
-      return;
-    }
-    const openingMinor = openingText.trim() ? parseMajorInput(openingText) : 0;
-    if (openingMinor === null) {
-      showToast("Opening balance must be a valid number.", "error");
-      return;
-    }
-    if (editingAccountId) {
-      updateAccount(editingAccountId, {
-        name: name.trim(),
-        groupType,
-        openingBalanceMinor: openingMinor,
-      });
-    } else {
-      createAccount({
-        name: name.trim(),
-        groupType,
-        openingBalanceMinor: openingMinor,
-        icon: groupType === "savings" ? "auto-fix" : "credit-card-outline",
-        color: groupType === "savings" ? "#A78BFA" : COLORS.accent,
-      });
-    }
-    setAddModalOpen(false);
-  };
-
-  const handleArchiveAccount = () => {
-    if (!editingAccountId) {
-      return;
-    }
-    if (accounts.length <= 1) {
-      showToast("At least one active account is required.", "warning");
-      return;
-    }
-    const id = editingAccountId;
-    Alert.alert(
-      "Archive account?",
-      "Archived accounts are hidden from lists, while past transactions remain intact.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Archive",
-          style: "destructive",
-          onPress: () => {
-            updateAccount(id, { archived: 1 });
-            setAddModalOpen(false);
-          },
-        },
-      ],
-    );
-  };
-
   const formatAmount = (minor: number, currency: string) =>
     formatMoney(minor, currency, {
       hideValue: settings.hideBalances,
       showDecimals: false,
     });
+
+  const handleToggleStar = (acc: AccountWithBalance) => {
+    void Haptics.selectionAsync();
+    updateAccount(acc.id, { isDefault: (acc.isDefault ?? 0) === 1 ? 0 : 1 });
+  };
+
+  const handleArchiveFromSheet = (acc: AccountWithBalance) => {
+    if (accounts.length <= 1) {
+      showToast("At least one active account is required.", "warning");
+      return;
+    }
+    Alert.alert(
+      "Move to archive?",
+      `Archive "${acc.name}"? Past transactions will remain intact.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Move to archive",
+          onPress: () => {
+            setSelectedAccountId(null);
+            updateAccount(acc.id, { archived: 1 });
+          },
+        },
+      ],
+    );
+  };
 
   const renderAccountCard = (acc: AccountWithBalance) => {
     const balanceColor =
@@ -122,64 +79,63 @@ export default function AccountsScreen() {
     return (
       <Pressable
         key={acc.id}
-        onPress={() => openNewEntry({ accountId: acc.id })}
-        onLongPress={() => openEditModal(acc)}
-        className="flex-row items-center gap-3.5 bg-bg rounded-2xl p-4 border border-border mb-3"
+        onPress={() => {
+          void Haptics.selectionAsync();
+          setSelectedAccountId(acc.id);
+        }}
+        className="bg-bg rounded-2xl p-4 border border-border mb-3"
       >
-        <View
-          className="w-12 h-12 rounded-xl items-center justify-center"
-          style={{ backgroundColor: `${acc.color ?? COLORS.accent}1E` }}
-        >
-          <MaterialCommunityIcons
-            name={(acc.icon ?? "wallet-outline") as keyof typeof MaterialCommunityIcons.glyphMap}
-            size={23}
-            color={acc.color ?? COLORS.accent}
-          />
-        </View>
+        <View className="flex-row items-center gap-3.5">
+          <View className="relative">
+            <View
+              className="w-12 h-12 rounded-xl items-center justify-center"
+              style={{ backgroundColor: `${acc.color ?? COLORS.accent}1E` }}
+            >
+              <MaterialCommunityIcons
+                name={(acc.icon ?? "wallet-outline") as keyof typeof MaterialCommunityIcons.glyphMap}
+                size={23}
+                color={acc.color ?? COLORS.accent}
+              />
+            </View>
+            {(acc.isDefault ?? 0) === 1 ? (
+              <View className="absolute -bottom-1 -right-1">
+                <MaterialCommunityIcons name="star" size={14} color={COLORS.accent} />
+              </View>
+            ) : null}
+          </View>
 
-        <View className="flex-1">
-          <Text className="text-text text-sm font-medium">{acc.name}</Text>
-          <Text
-            className="text-lg font-semibold mt-0.5"
-            style={{ color: balanceColor }}
-          >
-            {formatAmount(acc.balanceMinor, acc.currency)}
-          </Text>
-        </View>
+          <View className="flex-1">
+            <Text className="text-text text-sm font-medium">{acc.name}</Text>
+            <Text
+              className="text-lg font-semibold mt-0.5"
+              style={{ color: balanceColor }}
+            >
+              {formatAmount(acc.balanceMinor, acc.currency)}
+            </Text>
+          </View>
 
-        <View className="flex-row items-center gap-2">
-          <Pressable
-            onPress={() => openEditModal(acc)}
-            className="w-9 h-9 rounded-xl bg-surface items-center justify-center border border-border"
-            accessibilityLabel={`Edit ${acc.name}`}
-          >
+          {(acc.includeInOverall ?? 1) === 0 ? (
             <MaterialCommunityIcons
-              name="pencil-outline"
-              size={17}
+              name="eye-off-outline"
+              size={16}
               color={COLORS.textMuted}
             />
-          </Pressable>
-          <Pressable
-            onPress={() => openNewEntry({ type: "transfer", accountId: acc.id })}
-            className="w-9 h-9 rounded-xl bg-surface items-center justify-center border border-border"
-            accessibilityLabel={`Transfer from ${acc.name}`}
-          >
-            <MaterialCommunityIcons
-              name="swap-horizontal"
-              size={18}
-              color={COLORS.textMuted}
-            />
-          </Pressable>
+          ) : null}
         </View>
+
+        {acc.description ? (
+          <Text className="text-text-muted text-xs mt-2.5">{acc.description}</Text>
+        ) : null}
       </Pressable>
     );
   };
 
   const renderTotalSummaryCard = (title: string, list: AccountWithBalance[]) => {
-    const assetsMinor = list
+    const included = list.filter((a) => (a.includeInOverall ?? 1) === 1);
+    const assetsMinor = included
       .filter((a) => a.balanceMinor > 0)
       .reduce((s, a) => s + a.balanceMinor, 0);
-    const debtMinor = list
+    const debtMinor = included
       .filter((a) => a.balanceMinor < 0)
       .reduce((s, a) => s + a.balanceMinor, 0);
     const netMinor = assetsMinor + debtMinor;
@@ -237,11 +193,11 @@ export default function AccountsScreen() {
         onLeftPress={promptScanSource}
         leftAccessibilityLabel="Scan receipt or bank slip"
         rightIcon="plus"
-        onRightPress={() => openAddModal("account")}
+        onRightPress={() => router.push({ pathname: "/change-account", params: { group: "account" } })}
         rightAccessibilityLabel="Add financial account"
       />
 
-      {/* Clean Underline Sub-Tabs: Accounts | Total (matching Screenshots 13-15) */}
+      {/* Underline Sub-Tabs: Accounts | Total */}
       <View className="flex-row border-b border-border">
         {(
           [
@@ -276,7 +232,6 @@ export default function AccountsScreen() {
       >
         {subTab === "accounts" ? (
           <>
-            {/* Dismissible Info Banner */}
             {showTip ? (
               <Pressable
                 onPress={promptScanSource}
@@ -288,7 +243,7 @@ export default function AccountsScreen() {
                   color={COLORS.text}
                 />
                 <Text className="text-text text-xs leading-5 flex-1">
-                  Tap an account to add an entry, or tap here to scan a receipt/bank slip with AI confidence checks.
+                  Tap any account for quick actions (Edit, Operations, Top up, Transfer, Debit), or tap here to scan a slip.
                 </Text>
                 <Pressable onPress={() => setShowTip(false)} hitSlop={8}>
                   <MaterialCommunityIcons name="close" size={18} color={COLORS.textMuted} />
@@ -316,7 +271,9 @@ export default function AccountsScreen() {
             {regularAccounts.map(renderAccountCard)}
 
             <Pressable
-              onPress={() => openAddModal("account")}
+              onPress={() =>
+                router.push({ pathname: "/change-account", params: { group: "account" } })
+              }
               className="flex-row items-center gap-3.5 rounded-2xl p-4 border border-dashed border-border mb-6"
             >
               <View className="w-11 h-11 rounded-xl bg-surface items-center justify-center">
@@ -347,7 +304,9 @@ export default function AccountsScreen() {
             {savingsAccounts.map(renderAccountCard)}
 
             <Pressable
-              onPress={() => openAddModal("savings")}
+              onPress={() =>
+                router.push({ pathname: "/change-account", params: { group: "savings" } })
+              }
               className="flex-row items-center gap-3.5 rounded-2xl p-4 border border-dashed border-border"
             >
               <View className="w-11 h-11 rounded-xl bg-surface items-center justify-center">
@@ -361,7 +320,7 @@ export default function AccountsScreen() {
         ) : (
           <>
             <Text className="text-text-muted text-xs text-center mb-4">
-              Live derived balances across accounts &amp; savings
+              Live derived balances included in overall total
             </Text>
             {renderTotalSummaryCard("Total", accounts)}
             {renderTotalSummaryCard("Accounts", regularAccounts)}
@@ -379,85 +338,213 @@ export default function AccountsScreen() {
         <MaterialCommunityIcons name="plus" size={28} color={COLORS.bg} />
       </Pressable>
 
-      {/* Add Account Modal */}
+      {/* Account Quick-Action Bottom Sheet (exact Screenshot 5!) */}
       <Modal
-        visible={addModalOpen}
+        visible={selectedAccount !== null}
         transparent
-        animationType="fade"
-        onRequestClose={() => setAddModalOpen(false)}
+        animationType="slide"
+        onRequestClose={() => setSelectedAccountId(null)}
       >
-        <View className="flex-1 bg-black/75 items-center justify-center px-5">
-          <View className="w-full max-w-md bg-surface rounded-3xl border border-border p-5">
-            <Text className="text-text text-xl font-semibold mb-4">
-              {editingAccountId
-                ? "Edit Account"
-                : `New ${groupType === "savings" ? "Savings" : "Financial"} Account`}
-            </Text>
-            <Text className="text-text-muted text-xs mb-1.5">Account Name</Text>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              placeholder="e.g. Commercial Bank"
-              placeholderTextColor={COLORS.textMuted}
-              className="bg-bg text-text rounded-2xl px-4 py-3 border border-border mb-3"
-            />
-            <Text className="text-text-muted text-xs mb-1.5">Group</Text>
-            <View className="flex-row gap-2 mb-3">
-              {(["account", "savings"] as const).map((g) => (
-                <Pressable
-                  key={g}
-                  onPress={() => setGroupType(g)}
-                  className={`flex-1 py-2.5 rounded-xl border items-center ${
-                    groupType === g
-                      ? "bg-surface-active border-accent"
-                      : "bg-bg border-border"
-                  }`}
-                >
-                  <Text
-                    className={`text-sm font-medium capitalize ${
-                      groupType === g ? "text-accent" : "text-text-muted"
-                    }`}
+        <Pressable
+          className="flex-1 bg-black/70 justify-end"
+          onPress={() => setSelectedAccountId(null)}
+        >
+          {selectedAccount ? (
+            <Pressable
+              onPress={(e) => e.stopPropagation()}
+              className="bg-surface rounded-t-3xl border-t border-border px-5 pt-5 pb-9"
+            >
+              {/* Account Summary Card */}
+              <View className="bg-bg rounded-2xl p-4 border border-border mb-6">
+                <View className="flex-row items-center justify-between mb-4">
+                  <View className="flex-row items-center gap-3">
+                    <View
+                      className="w-12 h-12 rounded-xl items-center justify-center"
+                      style={{
+                        backgroundColor: `${selectedAccount.color ?? COLORS.accent}20`,
+                      }}
+                    >
+                      <MaterialCommunityIcons
+                        name={(selectedAccount.icon ?? "wallet-outline") as keyof typeof MaterialCommunityIcons.glyphMap}
+                        size={23}
+                        color={selectedAccount.color ?? COLORS.accent}
+                      />
+                    </View>
+                    <Text className="text-text text-xl font-medium">
+                      {selectedAccount.name}
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => handleToggleStar(selectedAccount)}
+                    className="p-2"
+                    accessibilityLabel="Toggle primary account star"
                   >
-                    {g}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <Text className="text-text-muted text-xs mb-1.5">
-              Opening Balance ({settings.currency})
-            </Text>
-            <TextInput
-              value={openingText}
-              onChangeText={setOpeningText}
-              keyboardType="decimal-pad"
-              placeholder="0"
-              placeholderTextColor={COLORS.textMuted}
-              className="bg-bg text-text rounded-2xl px-4 py-3 border border-border mb-5"
-            />
-            <View className="flex-row gap-3">
-              <Pressable
-                onPress={() => setAddModalOpen(false)}
-                className="flex-1 py-3.5 rounded-full bg-surface-elevated items-center"
-              >
-                <Text className="text-text-muted font-semibold">Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={handleSaveAccount}
-                className="flex-1 py-3.5 rounded-full bg-accent items-center"
-              >
-                <Text className="text-bg font-bold">Save</Text>
-              </Pressable>
-            </View>
-            {editingAccountId ? (
-              <Pressable
-                onPress={handleArchiveAccount}
-                className="mt-3 py-3 rounded-full bg-expense/15 border border-expense/40 items-center"
-              >
-                <Text className="text-expense font-semibold text-sm">Archive Account</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
+                    <MaterialCommunityIcons
+                      name={(selectedAccount.isDefault ?? 0) === 1 ? "star" : "star-outline"}
+                      size={22}
+                      color={
+                        (selectedAccount.isDefault ?? 0) === 1
+                          ? COLORS.accent
+                          : COLORS.textMuted
+                      }
+                    />
+                  </Pressable>
+                </View>
+
+                <Text className="text-text-muted text-xs text-center">
+                  Current balance
+                </Text>
+                <Text
+                  className="text-2xl font-semibold text-center mt-1"
+                  style={{
+                    color:
+                      selectedAccount.balanceMinor < 0
+                        ? COLORS.expense
+                        : selectedAccount.balanceMinor > 0
+                          ? COLORS.income
+                          : COLORS.textMuted,
+                  }}
+                >
+                  {formatAmount(
+                    selectedAccount.balanceMinor,
+                    selectedAccount.currency,
+                  )}
+                </Text>
+              </View>
+
+              {/* 2x3 Action Grid matching Screenshot 5 */}
+              <View className="gap-5">
+                <View className="flex-row justify-between">
+                  <Pressable
+                    onPress={() => {
+                      const id = selectedAccount.id;
+                      setSelectedAccountId(null);
+                      router.push({ pathname: "/change-account", params: { id } });
+                    }}
+                    className="flex-1 items-center gap-2"
+                  >
+                    <View
+                      className="w-14 h-14 rounded-2xl items-center justify-center"
+                      style={{ backgroundColor: "rgba(192, 132, 252, 0.18)" }}
+                    >
+                      <MaterialCommunityIcons
+                        name="pencil-outline"
+                        size={24}
+                        color="#C084FC"
+                      />
+                    </View>
+                    <Text className="text-text text-xs font-medium">Edit</Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => handleArchiveFromSheet(selectedAccount)}
+                    className="flex-1 items-center gap-2"
+                  >
+                    <View
+                      className="w-14 h-14 rounded-2xl items-center justify-center"
+                      style={{ backgroundColor: "rgba(148, 163, 184, 0.18)" }}
+                    >
+                      <MaterialCommunityIcons
+                        name="archive-arrow-down-outline"
+                        size={24}
+                        color={COLORS.textMuted}
+                      />
+                    </View>
+                    <Text className="text-text text-xs font-medium text-center">
+                      Move to archive
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => {
+                      const id = selectedAccount.id;
+                      setSelectedAccountId(null);
+                      router.push({ pathname: "/account-operations", params: { id } });
+                    }}
+                    className="flex-1 items-center gap-2"
+                  >
+                    <View
+                      className="w-14 h-14 rounded-2xl items-center justify-center"
+                      style={{ backgroundColor: "rgba(56, 189, 248, 0.18)" }}
+                    >
+                      <MaterialCommunityIcons
+                        name="receipt-text-outline"
+                        size={24}
+                        color="#38BDF8"
+                      />
+                    </View>
+                    <Text className="text-text text-xs font-medium">Operations</Text>
+                  </Pressable>
+                </View>
+
+                <View className="flex-row justify-between">
+                  <Pressable
+                    onPress={() => {
+                      const id = selectedAccount.id;
+                      setSelectedAccountId(null);
+                      openNewEntry({ type: "income", accountId: id });
+                    }}
+                    className="flex-1 items-center gap-2"
+                  >
+                    <View
+                      className="w-14 h-14 rounded-2xl items-center justify-center"
+                      style={{ backgroundColor: "rgba(52, 211, 153, 0.18)" }}
+                    >
+                      <MaterialCommunityIcons
+                        name="arrow-down"
+                        size={24}
+                        color={COLORS.income}
+                      />
+                    </View>
+                    <Text className="text-text text-xs font-medium">Top up</Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => {
+                      const id = selectedAccount.id;
+                      setSelectedAccountId(null);
+                      openNewEntry({ type: "transfer", accountId: id });
+                    }}
+                    className="flex-1 items-center gap-2"
+                  >
+                    <View
+                      className="w-14 h-14 rounded-2xl items-center justify-center"
+                      style={{ backgroundColor: "rgba(251, 191, 36, 0.18)" }}
+                    >
+                      <MaterialCommunityIcons
+                        name="arrow-right"
+                        size={24}
+                        color={COLORS.warning}
+                      />
+                    </View>
+                    <Text className="text-text text-xs font-medium">Transfer</Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => {
+                      const id = selectedAccount.id;
+                      setSelectedAccountId(null);
+                      openNewEntry({ type: "expense", accountId: id });
+                    }}
+                    className="flex-1 items-center gap-2"
+                  >
+                    <View
+                      className="w-14 h-14 rounded-2xl items-center justify-center"
+                      style={{ backgroundColor: "rgba(248, 113, 113, 0.18)" }}
+                    >
+                      <MaterialCommunityIcons
+                        name="arrow-up"
+                        size={24}
+                        color={COLORS.expense}
+                      />
+                    </View>
+                    <Text className="text-text text-xs font-medium">Debit</Text>
+                  </Pressable>
+                </View>
+              </View>
+            </Pressable>
+          ) : null}
+        </Pressable>
       </Modal>
     </SafeAreaView>
   );
