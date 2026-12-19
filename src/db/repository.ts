@@ -1,3 +1,4 @@
+import { computeIntervalRange, todayLocalDate } from "../domain/dates";
 import { detectDuplicate, type DuplicateCandidate, type DuplicateProbe } from "../domain/duplicates";
 import { validateTransactionDraft, type TransactionDraftInput } from "../domain/validation";
 import type {
@@ -5,6 +6,9 @@ import type {
   AccountGroupType,
   AccountWithBalance,
   AiExtractionRow,
+  Budget,
+  BudgetPeriod,
+  BudgetWithProgress,
   Category,
   CategoryKind,
   CategoryStatRow,
@@ -1507,6 +1511,196 @@ export class SlipLedgerRepository {
   }
 
   // ---------------------------------------------------------------------------
+  // Budgets
+  // ---------------------------------------------------------------------------
+
+  public createBudget(input: {
+    id?: string;
+    title: string;
+    period: BudgetPeriod;
+    amountMinor: number;
+    currency: string;
+    categoryIds: readonly string[];
+    nowIso?: string;
+  }): Budget {
+    const title = input.title.trim();
+    if (!title) {
+      throw new Error("Budget title is required.");
+    }
+    if (!Number.isInteger(input.amountMinor) || input.amountMinor <= 0) {
+      throw new Error("Budget limit must be greater than zero.");
+    }
+    const uniqueCatIds = Array.from(new Set(input.categoryIds));
+    if (uniqueCatIds.length === 0) {
+      throw new Error("Select at least one category for the budget.");
+    }
+
+    const id = input.id ?? generateId("bdg");
+    const nowIso = input.nowIso ?? new Date().toISOString();
+
+    this.driver.transaction(() => {
+      this.driver.run(
+        `INSERT INTO budgets (id, title, period, amount_minor, currency, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [id, title, input.period, input.amountMinor, input.currency, nowIso, nowIso],
+      );
+      for (const catId of uniqueCatIds) {
+        this.driver.run(
+          `INSERT INTO budget_categories (budget_id, category_id) VALUES (?, ?)`,
+          [id, catId],
+        );
+      }
+    });
+
+    return {
+      id,
+      title,
+      period: input.period,
+      amountMinor: input.amountMinor,
+      currency: input.currency,
+      categoryIds: uniqueCatIds,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+  }
+
+  public updateBudget(
+    id: string,
+    input: {
+      title: string;
+      period: BudgetPeriod;
+      amountMinor: number;
+      currency: string;
+      categoryIds: readonly string[];
+      nowIso?: string;
+    },
+  ): void {
+    const title = input.title.trim();
+    if (!title) {
+      throw new Error("Budget title is required.");
+    }
+    if (!Number.isInteger(input.amountMinor) || input.amountMinor <= 0) {
+      throw new Error("Budget limit must be greater than zero.");
+    }
+    const uniqueCatIds = Array.from(new Set(input.categoryIds));
+    if (uniqueCatIds.length === 0) {
+      throw new Error("Select at least one category for the budget.");
+    }
+
+    const nowIso = input.nowIso ?? new Date().toISOString();
+    this.driver.transaction(() => {
+      this.driver.run(
+        `UPDATE budgets
+         SET title = ?, period = ?, amount_minor = ?, currency = ?, updated_at = ?
+         WHERE id = ?`,
+        [title, input.period, input.amountMinor, input.currency, nowIso, id],
+      );
+      this.driver.run(`DELETE FROM budget_categories WHERE budget_id = ?`, [id]);
+      for (const catId of uniqueCatIds) {
+        this.driver.run(
+          `INSERT INTO budget_categories (budget_id, category_id) VALUES (?, ?)`,
+          [id, catId],
+        );
+      }
+    });
+  }
+
+  public deleteBudget(id: string): void {
+    this.driver.transaction(() => {
+      this.driver.run(`DELETE FROM budget_categories WHERE budget_id = ?`, [id]);
+      this.driver.run(`DELETE FROM budgets WHERE id = ?`, [id]);
+    });
+  }
+
+  public listBudgetsWithProgress(
+    anchorDate: string = todayLocalDate(),
+    paydayStartDay: number = 1,
+  ): BudgetWithProgress[] {
+    const budgetRows = this.driver.getAll<{
+      id: string;
+      title: string;
+      period: BudgetPeriod;
+      amount_minor: number;
+      currency: string;
+      created_at: string;
+      updated_at: string;
+    }>(`SELECT * FROM budgets ORDER BY period ASC, created_at DESC`);
+
+    if (budgetRows.length === 0) {
+      return [];
+    }
+
+    const allCategories = this.listCategories();
+    const catById = new Map<string, Category>(allCategories.map((c) => [c.id, c]));
+
+    const linkRows = this.driver.getAll<{
+      budget_id: string;
+      category_id: string;
+    }>(`SELECT budget_id, category_id FROM budget_categories`);
+
+    const linksByBudget = new Map<string, string[]>();
+    for (const lr of linkRows) {
+      const list = linksByBudget.get(lr.budget_id) ?? [];
+      list.push(lr.category_id);
+      linksByBudget.set(lr.budget_id, list);
+    }
+
+    return budgetRows.map((b) => {
+      const preset =
+        b.period === "weekly" ? "week" : b.period === "yearly" ? "year" : "month";
+      const bounds = computeIntervalRange(preset, anchorDate, paydayStartDay);
+      const categoryIds = linksByBudget.get(b.id) ?? [];
+      const categories = categoryIds
+        .map((cid) => catById.get(cid))
+        .filter((c): c is Category => Boolean(c));
+
+      let spentMinor = 0;
+      if (categoryIds.length > 0) {
+        const placeholders = categoryIds.map(() => "?").join(", ");
+        const params: SqlParam[] = [...categoryIds];
+        const where: string[] = [
+          "type = 'expense'",
+          `category_id IN (${placeholders})`,
+        ];
+        if (bounds.start) {
+          where.push("occurred_at >= ?");
+          params.push(bounds.start);
+        }
+        if (bounds.end) {
+          where.push("occurred_at <= ?");
+          params.push(bounds.end);
+        }
+        const row = this.driver.getFirst<{ spent_minor: number | null }>(
+          `SELECT SUM(amount_minor) AS spent_minor FROM transactions WHERE ${where.join(" AND ")}`,
+          params,
+        );
+        spentMinor = row?.spent_minor ?? 0;
+      }
+
+      const remainingMinor = b.amount_minor - spentMinor;
+      const percentage =
+        b.amount_minor > 0 ? (spentMinor / b.amount_minor) * 100 : 0;
+
+      return {
+        id: b.id,
+        title: b.title,
+        period: b.period,
+        amountMinor: b.amount_minor,
+        currency: b.currency,
+        categoryIds,
+        categories,
+        spentMinor,
+        remainingMinor,
+        percentage,
+        periodLabel: bounds.label,
+        isOverBudget: spentMinor > b.amount_minor,
+        createdAt: b.created_at,
+        updatedAt: b.updated_at,
+      };
+    });
+  }
+
+  // ---------------------------------------------------------------------------
   // Attachment Retention & Reset (Section 10)
   // ---------------------------------------------------------------------------
 
@@ -1547,6 +1741,8 @@ export class SlipLedgerRepository {
   public resetAllData(): string[] {
     const uris = Array.from(this.getReferencedAttachmentUris());
     this.driver.transaction(() => {
+      this.driver.run(`DELETE FROM budget_categories`);
+      this.driver.run(`DELETE FROM budgets`);
       this.driver.run(`DELETE FROM ai_extractions`);
       this.driver.run(`DELETE FROM transactions`);
       this.driver.run(`DELETE FROM merchant_aliases`);

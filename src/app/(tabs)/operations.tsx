@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { FlashList } from "@shopify/flash-list";
-import React, { useMemo } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import React, { useMemo, useState } from "react";
+import { Image, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { formatDisplayDate } from "../../domain/dates";
@@ -17,6 +17,8 @@ type ListRow =
   | { kind: "header"; id: string; date: string; netMinor: number }
   | { kind: "tx"; id: string; tx: TransactionWithDetails };
 
+type OperationsFilter = "all" | "expense" | "income" | "transfer" | "scanned";
+
 export default function OperationsScreen() {
   const transactions = useLedgerStore((s) => s.transactions);
   const readyQueueItems = useLedgerStore((s) => s.readyQueueItems);
@@ -30,9 +32,37 @@ export default function OperationsScreen() {
 
   const { promptScanSource } = useSlipScanner();
 
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filter, setFilter] = useState<OperationsFilter>("all");
+
+  const filteredTransactions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return transactions.filter((tx) => {
+      if (filter === "expense" && tx.type !== "expense") return false;
+      if (filter === "income" && tx.type !== "income") return false;
+      if (filter === "transfer" && tx.type !== "transfer") return false;
+      if (filter === "scanned" && tx.source === "manual" && !tx.attachmentUri) {
+        return false;
+      }
+      if (!q) return true;
+      const haystack = [
+        tx.merchantNormalized,
+        tx.categoryName,
+        tx.accountName,
+        tx.toAccountName,
+        tx.comment,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [transactions, searchQuery, filter]);
+
   const rows = useMemo<ListRow[]>(() => {
     const grouped = new Map<string, TransactionWithDetails[]>();
-    for (const tx of transactions) {
+    for (const tx of filteredTransactions) {
       const list = grouped.get(tx.occurredAt) ?? [];
       list.push(tx);
       grouped.set(tx.occurredAt, list);
@@ -54,7 +84,7 @@ export default function OperationsScreen() {
       }
     }
     return flat;
-  }, [transactions]);
+  }, [filteredTransactions]);
 
   const renderQueueCard = (item: ScanQueueRow) => (
     <View
@@ -207,12 +237,75 @@ export default function OperationsScreen() {
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={["top"]}>
       <OverallBalanceHeader
+        leftIcon={searchOpen ? "close" : "magnify"}
+        onLeftPress={() => {
+          if (searchOpen) {
+            setSearchQuery("");
+            setFilter("all");
+          }
+          setSearchOpen((v) => !v);
+        }}
+        leftAccessibilityLabel="Search and filter operations"
         rightIcon="camera-outline"
         onRightPress={promptScanSource}
         rightAccessibilityLabel="Scan slip"
       />
 
       <TimeIntervalBar />
+
+      {searchOpen ? (
+        <View className="px-4 pt-1 pb-2 gap-2">
+          <View className="flex-row items-center bg-surface rounded-2xl px-3.5 py-2 border border-border">
+            <MaterialCommunityIcons name="magnify" size={18} color={COLORS.textMuted} />
+            <TextInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Search merchant, category, account, note..."
+              placeholderTextColor={COLORS.textMuted}
+              className="flex-1 text-text text-sm ml-2 py-0.5"
+            />
+            {searchQuery.length > 0 ? (
+              <Pressable onPress={() => setSearchQuery("")}>
+                <MaterialCommunityIcons name="close-circle" size={17} color={COLORS.textMuted} />
+              </Pressable>
+            ) : null}
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <View className="flex-row gap-2">
+              {(
+                [
+                  ["all", "All"],
+                  ["expense", "Expenses"],
+                  ["income", "Incomes"],
+                  ["transfer", "Transfers"],
+                  ["scanned", "📎 Scanned"],
+                ] as const
+              ).map(([key, label]) => {
+                const active = filter === key;
+                return (
+                  <Pressable
+                    key={key}
+                    onPress={() => setFilter(key)}
+                    className={`px-3.5 py-1.5 rounded-full border ${
+                      active
+                        ? "bg-surface-active border-accent"
+                        : "bg-surface border-border"
+                    }`}
+                  >
+                    <Text
+                      className={`text-xs font-semibold ${
+                        active ? "text-accent" : "text-text-muted"
+                      }`}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </ScrollView>
+        </View>
+      ) : null}
 
       <View className="flex-1 px-4 mt-1">
         <FlashList

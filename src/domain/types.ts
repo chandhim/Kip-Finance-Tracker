@@ -186,3 +186,25 @@ export interface AppSettings {
   consentAcceptedAt: string | null;
   hideBalances: boolean;
 }
+
+export type BudgetPeriod = "weekly" | "monthly" | "yearly";
+
+export interface Budget {
+  id: string;
+  title: string;
+  period: BudgetPeriod;
+  amountMinor: number;
+  currency: string;
+  categoryIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BudgetWithProgress extends Budget {
+  categories: Category[];
+  spentMinor: number;
+  remainingMinor: number;
+  percentage: number;
+  periodLabel: string;
+  isOverBudget: boolean;
+}

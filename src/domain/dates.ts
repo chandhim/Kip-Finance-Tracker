@@ -18,6 +18,54 @@ const MONTH_NAMES = [
   "Dec",
 ] as const;
 
+const MONTH_LONG_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+export interface CalendarCell {
+  iso: string;
+  day: number;
+  inMonth: boolean;
+}
+
+export function formatMonthYear(year: number, monthIndex0: number): string {
+  const d = new Date(Date.UTC(year, monthIndex0, 1));
+  return `${MONTH_LONG_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+/**
+ * Builds a 6x7 Monday-first month grid (42 cells) for calendar pickers.
+ * Out-of-range month indexes are normalised (e.g. month 12 -> January next year).
+ */
+export function buildMonthGrid(year: number, monthIndex0: number): CalendarCell[] {
+  const first = new Date(Date.UTC(year, monthIndex0, 1));
+  const normYear = first.getUTCFullYear();
+  const normMonth = first.getUTCMonth();
+  const mondayOffset = (first.getUTCDay() + 6) % 7;
+  const startMs = first.getTime() - mondayOffset * 86_400_000;
+  const cells: CalendarCell[] = [];
+  for (let i = 0; i < 42; i += 1) {
+    const d = new Date(startMs + i * 86_400_000);
+    cells.push({
+      iso: `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`,
+      day: d.getUTCDate(),
+      inMonth: d.getUTCFullYear() === normYear && d.getUTCMonth() === normMonth,
+    });
+  }
+  return cells;
+}
+
 function pad2(n: number): string {
   return n < 10 ? `0${n}` : `${n}`;
 }

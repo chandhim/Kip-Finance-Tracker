@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { File, Paths } from "expo-file-system";
+import { router } from "expo-router";
 import * as Sharing from "expo-sharing";
-import React, { useState } from "react";
-import { Alert, Linking, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Alert, BackHandler, Linking, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   AVAILABLE_GEMINI_MODELS,
@@ -133,6 +134,7 @@ export default function MoreScreen() {
   const pendingQueueCount = useLedgerStore((s) => s.pendingQueueCount);
   const readyQueueItems = useLedgerStore((s) => s.readyQueueItems);
   const aiQuality = useLedgerStore((s) => s.aiQuality);
+  const budgets = useLedgerStore((s) => s.budgets);
   const updateSettings = useLedgerStore((s) => s.updateSettings);
   const saveApiKey = useLedgerStore((s) => s.saveApiKey);
   const removeApiKey = useLedgerStore((s) => s.removeApiKey);
@@ -142,6 +144,17 @@ export default function MoreScreen() {
   const showToast = useLedgerStore((s) => s.showToast);
 
   const [section, setSection] = useState<MoreSection>("menu");
+
+  useEffect(() => {
+    if (section === "menu") {
+      return;
+    }
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setSection("menu");
+      return true;
+    });
+    return () => sub.remove();
+  }, [section]);
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [showKeyInput, setShowKeyInput] = useState(false);
   const [testingKey, setTestingKey] = useState(false);
@@ -256,6 +269,15 @@ export default function MoreScreen() {
         </View>
 
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}>
+          <MenuRow
+            icon="piggy-bank-outline"
+            title="Budgets"
+            subtitle="Set weekly, monthly, or yearly category spending limits"
+            badge={budgets.length > 0 ? `${budgets.length} active` : undefined}
+            badgeTone="accent"
+            onPress={() => router.push("/budgets")}
+          />
+
           <MenuRow
             icon="robot-outline"
             title="AI Slip Scanner"

@@ -93,4 +93,18 @@ export const SCHEMA_V1_STATEMENTS: readonly string[] = [
     fewshot_count INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
   );`,
+  `CREATE TABLE IF NOT EXISTS budgets (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    period TEXT NOT NULL CHECK (period IN ('weekly','monthly','yearly')),
+    amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+    currency TEXT NOT NULL DEFAULT 'LKR',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );`,
+  `CREATE TABLE IF NOT EXISTS budget_categories (
+    budget_id TEXT NOT NULL REFERENCES budgets(id) ON DELETE CASCADE,
+    category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+    PRIMARY KEY (budget_id, category_id)
+  );`,
 ];

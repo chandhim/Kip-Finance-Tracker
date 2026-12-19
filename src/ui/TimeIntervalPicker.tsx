@@ -1,13 +1,14 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import React, { useState } from "react";
-import { Modal, Pressable, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, Text, View } from "react-native";
 import {
   computeIntervalRange,
   formatDisplayDate,
-  isValidCalendarDate,
   todayLocalDate,
 } from "../domain/dates";
 import { useLedgerStore } from "../store/useLedgerStore";
+import { CalendarPickerModal } from "./CalendarPickerModal";
 import { COLORS } from "./theme";
 
 function CalendarBadgeIcon({ text, active }: { text: string; active: boolean }) {
@@ -28,16 +29,14 @@ export function TimeIntervalBar() {
   const paydayStartDay = useLedgerStore((s) => s.settings.paydayStartDay);
   const updateSettings = useLedgerStore((s) => s.updateSettings);
   const setIntervalPreset = useLedgerStore((s) => s.setIntervalPreset);
+  const setIntervalDay = useLedgerStore((s) => s.setIntervalDay);
   const setCustomRange = useLedgerStore((s) => s.setCustomRange);
   const stepInterval = useLedgerStore((s) => s.stepInterval);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [showPaydayTip, setShowPaydayTip] = useState(true);
   const [editingPayday, setEditingPayday] = useState(false);
-  const [showRangeEditor, setShowRangeEditor] = useState(false);
-  const [rangeStart, setRangeStart] = useState(interval.customStart ?? todayLocalDate());
-  const [rangeEnd, setRangeEnd] = useState(interval.customEnd ?? todayLocalDate());
-  const [rangeError, setRangeError] = useState<string | null>(null);
+  const [calendarMode, setCalendarMode] = useState<"single" | "range" | null>(null);
 
   const bounds = computeIntervalRange(
     interval.preset,
@@ -54,23 +53,16 @@ export function TimeIntervalBar() {
 
   const canStep = interval.preset !== "all" && interval.preset !== "range";
 
-  const handleApplyRange = () => {
-    if (!isValidCalendarDate(rangeStart) || !isValidCalendarDate(rangeEnd)) {
-      setRangeError("Use valid YYYY-MM-DD dates.");
-      return;
-    }
-    setRangeError(null);
-    setCustomRange(rangeStart, rangeEnd);
-    setShowRangeEditor(false);
-    setModalOpen(false);
-  };
-
   return (
     <>
-      {/* Minimal clean stepper bar matching reference UI */}
       <View className="flex-row items-center justify-between px-4 py-1.5">
         <Pressable
-          onPress={() => canStep && stepInterval(-1)}
+          onPress={() => {
+            if (canStep) {
+              void Haptics.selectionAsync();
+              stepInterval(-1);
+            }
+          }}
           disabled={!canStep}
           className="p-2"
           accessibilityLabel="Previous period"
@@ -84,7 +76,6 @@ export function TimeIntervalBar() {
 
         <Pressable
           onPress={() => {
-            setShowRangeEditor(interval.preset === "range");
             setEditingPayday(false);
             setModalOpen(true);
           }}
@@ -95,7 +86,12 @@ export function TimeIntervalBar() {
         </Pressable>
 
         <Pressable
-          onPress={() => canStep && stepInterval(1)}
+          onPress={() => {
+            if (canStep) {
+              void Haptics.selectionAsync();
+              stepInterval(1);
+            }
+          }}
           disabled={!canStep}
           className="p-2"
           accessibilityLabel="Next period"
@@ -126,7 +122,6 @@ export function TimeIntervalBar() {
               Time interval
             </Text>
 
-            {/* Payday Tip Banner */}
             {showPaydayTip ? (
               <Pressable
                 onPress={() => setEditingPayday((v) => !v)}
@@ -140,10 +135,7 @@ export function TimeIntervalBar() {
                 <Text className="text-text text-xs leading-4 flex-1">
                   Your month can start on payday (day {paydayStartDay}) instead of the 1st. Tap to set it up.
                 </Text>
-                <Pressable
-                  onPress={() => setShowPaydayTip(false)}
-                  hitSlop={8}
-                >
+                <Pressable onPress={() => setShowPaydayTip(false)} hitSlop={8}>
                   <MaterialCommunityIcons name="close" size={18} color={COLORS.textMuted} />
                 </Pressable>
               </Pressable>
@@ -180,59 +172,21 @@ export function TimeIntervalBar() {
               </View>
             ) : null}
 
-            {/* Select date range full-width tile */}
+            {/* Select date range -> opens real interactive range calendar */}
             <Pressable
-              onPress={() => setShowRangeEditor((v) => !v)}
+              onPress={() => {
+                setModalOpen(false);
+                setCalendarMode("range");
+              }}
               className={`rounded-t-2xl py-4 px-3 items-center mb-1 ${
-                interval.preset === "range" || showRangeEditor
-                  ? "bg-surface-active"
-                  : "bg-bg"
+                interval.preset === "range" ? "bg-surface-active" : "bg-bg"
               }`}
             >
-              <CalendarBadgeIcon
-                text="•••"
-                active={interval.preset === "range" || showRangeEditor}
-              />
+              <CalendarBadgeIcon text="•••" active={interval.preset === "range"} />
               <Text className="text-text text-sm font-medium">Select date range</Text>
             </Pressable>
 
-            {showRangeEditor ? (
-              <View className="bg-bg p-3.5 mb-1 border border-border gap-2.5">
-                <View className="flex-row gap-2">
-                  <View className="flex-1">
-                    <Text className="text-text-muted text-[11px] mb-1">From</Text>
-                    <TextInput
-                      value={rangeStart}
-                      onChangeText={setRangeStart}
-                      placeholder="2026-01-01"
-                      placeholderTextColor={COLORS.textMuted}
-                      className="bg-surface text-text rounded-xl px-3 py-2 border border-border text-xs"
-                    />
-                  </View>
-                  <View className="flex-1">
-                    <Text className="text-text-muted text-[11px] mb-1">To</Text>
-                    <TextInput
-                      value={rangeEnd}
-                      onChangeText={setRangeEnd}
-                      placeholder="2026-12-31"
-                      placeholderTextColor={COLORS.textMuted}
-                      className="bg-surface text-text rounded-xl px-3 py-2 border border-border text-xs"
-                    />
-                  </View>
-                </View>
-                {rangeError ? (
-                  <Text className="text-expense text-xs">{rangeError}</Text>
-                ) : null}
-                <Pressable
-                  onPress={handleApplyRange}
-                  className="bg-accent py-2.5 rounded-full items-center"
-                >
-                  <Text className="text-bg font-semibold text-xs">Apply range</Text>
-                </Pressable>
-              </View>
-            ) : null}
-
-            {/* 2x3 Grid matching reference screenshot */}
+            {/* 2x3 Grid */}
             <View className="gap-1">
               <View className="flex-row gap-1">
                 <Pressable
@@ -248,10 +202,11 @@ export function TimeIntervalBar() {
                   <Text className="text-text text-sm font-medium">All time</Text>
                 </Pressable>
 
+                {/* Choose a day -> opens real interactive single-day calendar */}
                 <Pressable
                   onPress={() => {
-                    setIntervalPreset("day");
                     setModalOpen(false);
+                    setCalendarMode("single");
                   }}
                   className={`flex-1 py-4 px-2 items-center ${
                     interval.preset === "day" ? "bg-surface-active" : "bg-bg"
@@ -339,6 +294,30 @@ export function TimeIntervalBar() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      {/* Real Interactive Calendar Picker for Choose a day / Select date range */}
+      {calendarMode === "single" ? (
+        <CalendarPickerModal
+          mode="single"
+          visible
+          title="Choose a day"
+          selectedDate={interval.anchorDate}
+          onSelectDate={(iso) => setIntervalDay(iso)}
+          onClose={() => setCalendarMode(null)}
+        />
+      ) : null}
+
+      {calendarMode === "range" ? (
+        <CalendarPickerModal
+          mode="range"
+          visible
+          title="Select date range"
+          startDate={interval.customStart ?? interval.anchorDate}
+          endDate={interval.customEnd ?? interval.anchorDate}
+          onSelectRange={(start, end) => setCustomRange(start, end)}
+          onClose={() => setCalendarMode(null)}
+        />
+      ) : null}
     </>
   );
 }

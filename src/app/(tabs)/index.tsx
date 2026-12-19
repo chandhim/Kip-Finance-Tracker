@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React, { useState } from "react";
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { formatMoney, parseMajorInput } from "../../domain/money";
 import type { AccountGroupType, AccountWithBalance } from "../../domain/types";
@@ -16,6 +16,7 @@ export default function AccountsScreen() {
   const settings = useLedgerStore((s) => s.settings);
   const openNewEntry = useLedgerStore((s) => s.openNewEntry);
   const createAccount = useLedgerStore((s) => s.createAccount);
+  const updateAccount = useLedgerStore((s) => s.updateAccount);
   const showToast = useLedgerStore((s) => s.showToast);
 
   const { promptScanSource } = useSlipScanner();
@@ -23,6 +24,7 @@ export default function AccountsScreen() {
   const [subTab, setSubTab] = useState<AccountsSubTab>("accounts");
   const [showTip, setShowTip] = useState(true);
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [groupType, setGroupType] = useState<AccountGroupType>("account");
   const [openingText, setOpeningText] = useState("0");
@@ -34,13 +36,22 @@ export default function AccountsScreen() {
   const savingsTotal = savingsAccounts.reduce((s, a) => s + a.balanceMinor, 0);
 
   const openAddModal = (defaultGroup: AccountGroupType) => {
+    setEditingAccountId(null);
     setGroupType(defaultGroup);
     setName("");
     setOpeningText("0");
     setAddModalOpen(true);
   };
 
-  const handleCreateAccount = () => {
+  const openEditModal = (acc: AccountWithBalance) => {
+    setEditingAccountId(acc.id);
+    setGroupType(acc.groupType);
+    setName(acc.name);
+    setOpeningText((acc.openingBalanceMinor / 100).toFixed(2).replace(/\.00$/, ""));
+    setAddModalOpen(true);
+  };
+
+  const handleSaveAccount = () => {
     if (!name.trim()) {
       showToast("Account name is required.", "error");
       return;
@@ -50,14 +61,48 @@ export default function AccountsScreen() {
       showToast("Opening balance must be a valid number.", "error");
       return;
     }
-    createAccount({
-      name: name.trim(),
-      groupType,
-      openingBalanceMinor: openingMinor,
-      icon: groupType === "savings" ? "auto-fix" : "credit-card-outline",
-      color: groupType === "savings" ? "#A78BFA" : COLORS.accent,
-    });
+    if (editingAccountId) {
+      updateAccount(editingAccountId, {
+        name: name.trim(),
+        groupType,
+        openingBalanceMinor: openingMinor,
+      });
+    } else {
+      createAccount({
+        name: name.trim(),
+        groupType,
+        openingBalanceMinor: openingMinor,
+        icon: groupType === "savings" ? "auto-fix" : "credit-card-outline",
+        color: groupType === "savings" ? "#A78BFA" : COLORS.accent,
+      });
+    }
     setAddModalOpen(false);
+  };
+
+  const handleArchiveAccount = () => {
+    if (!editingAccountId) {
+      return;
+    }
+    if (accounts.length <= 1) {
+      showToast("At least one active account is required.", "warning");
+      return;
+    }
+    const id = editingAccountId;
+    Alert.alert(
+      "Archive account?",
+      "Archived accounts are hidden from lists, while past transactions remain intact.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Archive",
+          style: "destructive",
+          onPress: () => {
+            updateAccount(id, { archived: 1 });
+            setAddModalOpen(false);
+          },
+        },
+      ],
+    );
   };
 
   const formatAmount = (minor: number, currency: string) =>
@@ -78,6 +123,7 @@ export default function AccountsScreen() {
       <Pressable
         key={acc.id}
         onPress={() => openNewEntry({ accountId: acc.id })}
+        onLongPress={() => openEditModal(acc)}
         className="flex-row items-center gap-3.5 bg-bg rounded-2xl p-4 border border-border mb-3"
       >
         <View
@@ -101,17 +147,30 @@ export default function AccountsScreen() {
           </Text>
         </View>
 
-        <Pressable
-          onPress={() => openNewEntry({ type: "transfer", accountId: acc.id })}
-          className="w-9 h-9 rounded-xl bg-surface items-center justify-center border border-border"
-          accessibilityLabel={`Transfer from ${acc.name}`}
-        >
-          <MaterialCommunityIcons
-            name="swap-horizontal"
-            size={18}
-            color={COLORS.textMuted}
-          />
-        </Pressable>
+        <View className="flex-row items-center gap-2">
+          <Pressable
+            onPress={() => openEditModal(acc)}
+            className="w-9 h-9 rounded-xl bg-surface items-center justify-center border border-border"
+            accessibilityLabel={`Edit ${acc.name}`}
+          >
+            <MaterialCommunityIcons
+              name="pencil-outline"
+              size={17}
+              color={COLORS.textMuted}
+            />
+          </Pressable>
+          <Pressable
+            onPress={() => openNewEntry({ type: "transfer", accountId: acc.id })}
+            className="w-9 h-9 rounded-xl bg-surface items-center justify-center border border-border"
+            accessibilityLabel={`Transfer from ${acc.name}`}
+          >
+            <MaterialCommunityIcons
+              name="swap-horizontal"
+              size={18}
+              color={COLORS.textMuted}
+            />
+          </Pressable>
+        </View>
       </Pressable>
     );
   };
@@ -330,7 +389,9 @@ export default function AccountsScreen() {
         <View className="flex-1 bg-black/75 items-center justify-center px-5">
           <View className="w-full max-w-md bg-surface rounded-3xl border border-border p-5">
             <Text className="text-text text-xl font-semibold mb-4">
-              New {groupType === "savings" ? "Savings" : "Financial"} Account
+              {editingAccountId
+                ? "Edit Account"
+                : `New ${groupType === "savings" ? "Savings" : "Financial"} Account`}
             </Text>
             <Text className="text-text-muted text-xs mb-1.5">Account Name</Text>
             <TextInput
@@ -381,12 +442,20 @@ export default function AccountsScreen() {
                 <Text className="text-text-muted font-semibold">Cancel</Text>
               </Pressable>
               <Pressable
-                onPress={handleCreateAccount}
+                onPress={handleSaveAccount}
                 className="flex-1 py-3.5 rounded-full bg-accent items-center"
               >
                 <Text className="text-bg font-bold">Save</Text>
               </Pressable>
             </View>
+            {editingAccountId ? (
+              <Pressable
+                onPress={handleArchiveAccount}
+                className="mt-3 py-3 rounded-full bg-expense/15 border border-expense/40 items-center"
+              >
+                <Text className="text-expense font-semibold text-sm">Archive Account</Text>
+              </Pressable>
+            ) : null}
           </View>
         </View>
       </Modal>

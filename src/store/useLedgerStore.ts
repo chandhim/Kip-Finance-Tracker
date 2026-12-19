@@ -27,6 +27,8 @@ import {
   type AccountGroupType,
   type AccountWithBalance,
   type AppSettings,
+  type BudgetPeriod,
+  type BudgetWithProgress,
   type Category,
   type CategoryKind,
   type CategoryStatRow,
@@ -101,6 +103,7 @@ interface LedgerState {
   readyQueueItems: ScanQueueRow[];
   pendingQueueCount: number;
   aiQuality: AiQualitySummary | null;
+  budgets: BudgetWithProgress[];
 
   interval: DateInterval;
 
@@ -116,6 +119,7 @@ interface LedgerState {
   initialize: () => Promise<void>;
   refreshData: () => void;
   setIntervalPreset: (preset: IntervalPreset) => void;
+  setIntervalDay: (isoDate: string) => void;
   setCustomRange: (start: string, end: string) => void;
   stepInterval: (direction: -1 | 1) => void;
 
@@ -140,6 +144,15 @@ interface LedgerState {
     icon?: string;
     color?: string;
   }) => void;
+  updateAccount: (
+    id: string,
+    patch: {
+      name?: string;
+      groupType?: AccountGroupType;
+      openingBalanceMinor?: number;
+      archived?: number;
+    },
+  ) => void;
   createCategory: (input: {
     name: string;
     kind: CategoryKind;
@@ -147,6 +160,25 @@ interface LedgerState {
     color: string;
   }) => void;
   deleteCategory: (id: string) => void;
+
+  createBudget: (input: {
+    title: string;
+    period: BudgetPeriod;
+    amountMinor: number;
+    currency: string;
+    categoryIds: readonly string[];
+  }) => void;
+  updateBudget: (
+    id: string,
+    input: {
+      title: string;
+      period: BudgetPeriod;
+      amountMinor: number;
+      currency: string;
+      categoryIds: readonly string[];
+    },
+  ) => void;
+  deleteBudget: (id: string) => void;
 
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   saveApiKey: (key: string) => Promise<void>;
@@ -205,6 +237,7 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
   readyQueueItems: [],
   pendingQueueCount: 0,
   aiQuality: null,
+  budgets: [],
 
   interval: {
     preset: "month",
@@ -314,6 +347,10 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
     const readyQueueItems = repo.listScanQueue(["ready"]);
     const pendingQueueCount = repo.listScanQueue(["pending", "processing"]).length;
     const aiQuality = repo.getAiQualitySummary();
+    const budgets = repo.listBudgetsWithProgress(
+      interval.anchorDate,
+      settings.paydayStartDay,
+    );
 
     set({
       accounts,
@@ -329,6 +366,7 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
       readyQueueItems,
       pendingQueueCount,
       aiQuality,
+      budgets,
     });
   },
 
@@ -338,6 +376,17 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
         ...s.interval,
         preset,
         anchorDate: preset === "today" ? todayLocalDate() : s.interval.anchorDate,
+      },
+    }));
+    get().refreshData();
+  },
+
+  setIntervalDay: (isoDate) => {
+    set((s) => ({
+      interval: {
+        ...s.interval,
+        preset: "day",
+        anchorDate: isoDate,
       },
     }));
     get().refreshData();
@@ -648,6 +697,15 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
     get().showToast(`Account "${input.name}" created`, "success");
   },
 
+  updateAccount: (id, patch) => {
+    getRepository().updateAccount(id, patch);
+    get().refreshData();
+    get().showToast(
+      patch.archived === 1 ? "Account archived" : "Account updated",
+      "success",
+    );
+  },
+
   createCategory: (input) => {
     getRepository().createCategory(input);
     get().refreshData();
@@ -665,6 +723,24 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
         "error",
       );
     }
+  },
+
+  createBudget: (input) => {
+    getRepository().createBudget(input);
+    get().refreshData();
+    get().showToast(`Budget "${input.title.trim()}" created`, "success");
+  },
+
+  updateBudget: (id, input) => {
+    getRepository().updateBudget(id, input);
+    get().refreshData();
+    get().showToast(`Budget "${input.title.trim()}" updated`, "success");
+  },
+
+  deleteBudget: (id) => {
+    getRepository().deleteBudget(id);
+    get().refreshData();
+    get().showToast("Budget deleted", "info");
   },
 
   updateSettings: async (patch) => {
