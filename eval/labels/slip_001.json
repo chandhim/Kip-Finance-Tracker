@@ -1,0 +1,22 @@
+{
+  "id": "slip_001",
+  "slip_type": "supermarket",
+  "language": "en",
+  "image_file": "slip_001.jpg",
+  "merchant_name": "KEELLS SUPER - NUGEGODA 042",
+  "transaction_date": "2026-11-18",
+  "currency": "LKR",
+  "subtotal": 4250.0,
+  "tax": 350.0,
+  "fee": 0,
+  "total_amount": 4600.0,
+  "payment_method_hint": "card",
+  "direction": "expense",
+  "suggested_category": "Groceries",
+  "line_items": [
+    { "description": "Red Rice 5kg", "quantity": 1, "amount": 1450.0 },
+    { "description": "Fresh Milk 1L", "quantity": 2, "amount": 1100.0 },
+    { "description": "Vegetables", "quantity": 1, "amount": 1700.0 }
+  ],
+  "notes": null
+}

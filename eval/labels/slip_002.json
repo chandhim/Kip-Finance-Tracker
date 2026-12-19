@@ -1,0 +1,21 @@
+{
+  "id": "slip_002",
+  "slip_type": "supermarket",
+  "language": "si",
+  "image_file": "slip_002.jpg",
+  "merchant_name": "Cargills Food City - Maharagama",
+  "transaction_date": "2026-11-22",
+  "currency": "LKR",
+  "subtotal": 2800.0,
+  "tax": 0,
+  "fee": 0,
+  "total_amount": 2800.0,
+  "payment_method_hint": "cash",
+  "direction": "expense",
+  "suggested_category": "Groceries",
+  "line_items": [
+    { "description": "Sugar 1kg", "quantity": 2, "amount": 600.0 },
+    { "description": "Cooking Oil 1L", "quantity": 1, "amount": 2200.0 }
+  ],
+  "notes": "Sinhala thermal receipt"
+}

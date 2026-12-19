@@ -1,0 +1,18 @@
+{
+  "id": "slip_007",
+  "slip_type": "utility",
+  "language": "si",
+  "image_file": "slip_007.jpg",
+  "merchant_name": "Ceylon Electricity Board",
+  "transaction_date": "2026-12-05",
+  "currency": "LKR",
+  "subtotal": 6420.0,
+  "tax": 0,
+  "fee": 0,
+  "total_amount": 6420.0,
+  "payment_method_hint": "bank_transfer",
+  "direction": "expense",
+  "suggested_category": "Utilities",
+  "line_items": [],
+  "notes": "Monthly electricity bill"
+}
