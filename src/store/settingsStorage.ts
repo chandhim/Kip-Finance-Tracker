@@ -1,5 +1,5 @@
 import { File, Paths } from "expo-file-system";
-import { MODEL_ID, PROMPT_VERSION } from "../ai/config";
+import { DEPRECATED_GEMINI_MODELS, MODEL_ID, PROMPT_VERSION } from "../ai/config";
 import type { AppSettings } from "../domain/types";
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   consentAccepted: false,
   consentAcceptedAt: null,
   hideBalances: false,
+  themeMode: "dark",
 };
 
 function getSettingsFile(): File {
@@ -27,10 +28,15 @@ export async function loadAppSettings(): Promise<AppSettings> {
     }
     const raw = await file.text();
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
-    return {
+    const merged: AppSettings = {
       ...DEFAULT_SETTINGS,
       ...parsed,
     };
+    if (DEPRECATED_GEMINI_MODELS.has(merged.modelId)) {
+      merged.modelId = MODEL_ID;
+      await file.write(JSON.stringify(merged, null, 2));
+    }
+    return merged;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }

@@ -357,19 +357,19 @@ describe("Prompt builder & Gemini client retries/timeouts", () => {
     ).rejects.toBeInstanceOf(GeminiClientError);
   });
 
-  it("validates a user's BYOK Gemini API key without spending generation tokens", async () => {
+  it("validates a user's BYOK Gemini API key against generateContent", async () => {
     const okFetch = vi
       .fn<FetchLike>()
-      .mockResolvedValue(new Response(JSON.stringify({ name: "models/gemini-2.5-flash" }), { status: 200 }));
-    expect(await validateApiKey("AIzaTestKey1234", "gemini-2.5-flash", okFetch)).toEqual({
+      .mockResolvedValue(new Response(JSON.stringify({ candidates: [] }), { status: 200 }));
+    expect(await validateApiKey("AIzaTestKey1234", "gemini-3.5-flash-lite", okFetch)).toEqual({
       ok: true,
-      modelId: "gemini-2.5-flash",
+      modelId: "gemini-3.5-flash-lite",
     });
 
     const badFetch = vi
       .fn<FetchLike>()
       .mockResolvedValue(new Response("forbidden", { status: 403 }));
-    expect((await validateApiKey("bad-key", "gemini-2.5-flash", badFetch)).ok).toBe(false);
-    expect((await validateApiKey("   ", "gemini-2.5-flash", okFetch)).ok).toBe(false);
+    expect((await validateApiKey("bad-key", "gemini-3.5-flash-lite", badFetch)).ok).toBe(false);
+    expect((await validateApiKey("   ", "gemini-3.5-flash-lite", okFetch)).ok).toBe(false);
   });
 });

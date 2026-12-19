@@ -27,6 +27,8 @@ import {
   type AccountGroupType,
   type AccountWithBalance,
   type AppSettings,
+  type BudgetPeriod,
+  type BudgetWithProgress,
   type Category,
   type CategoryKind,
   type CategoryStatRow,
@@ -40,7 +42,7 @@ import {
   type TransactionType,
   type TransactionWithDetails,
 } from "../domain/types";
-import { clearGeminiApiKey, getGeminiApiKey, maskApiKey, setGeminiApiKey } from "./secureKey";
+import { clearGeminiApiKey, getApiKeySource, getGeminiApiKey, maskApiKey, setGeminiApiKey } from "./secureKey";
 import { DEFAULT_SETTINGS, loadAppSettings, saveAppSettings } from "./settingsStorage";
 
 export interface EntrySheetDraft {
@@ -76,6 +78,7 @@ interface LedgerState {
   loadingScan: boolean;
   isOnline: boolean;
   hasApiKey: boolean;
+  apiKeySource: "device" | "dev_env" | "none";
   maskedApiKey: string | null;
   settings: AppSettings;
 
@@ -87,9 +90,20 @@ interface LedgerState {
   periodExpenseMinor: number;
   expenseStats: CategoryStatRow[];
   incomeStats: CategoryStatRow[];
+  cashFlowSeries: Array<{
+    bucket: string;
+    incomeMinor: number;
+    expenseMinor: number;
+  }>;
+  topExpenseMerchants: Array<{
+    merchantNormalized: string;
+    totalMinor: number;
+    txCount: number;
+  }>;
   readyQueueItems: ScanQueueRow[];
   pendingQueueCount: number;
   aiQuality: AiQualitySummary | null;
+  budgets: BudgetWithProgress[];
 
   interval: DateInterval;
 
@@ -105,6 +119,7 @@ interface LedgerState {
   initialize: () => Promise<void>;
   refreshData: () => void;
   setIntervalPreset: (preset: IntervalPreset) => void;
+  setIntervalDay: (isoDate: string) => void;
   setCustomRange: (start: string, end: string) => void;
   stepInterval: (direction: -1 | 1) => void;
 
@@ -126,9 +141,30 @@ interface LedgerState {
     name: string;
     groupType: AccountGroupType;
     openingBalanceMinor: number;
+    currency?: string;
     icon?: string;
     color?: string;
+    description?: string | null;
+    creditLimitMinor?: number;
+    includeInOverall?: number;
   }) => void;
+  updateAccount: (
+    id: string,
+    patch: {
+      name?: string;
+      groupType?: AccountGroupType;
+      openingBalanceMinor?: number;
+      currency?: string;
+      icon?: string;
+      color?: string;
+      archived?: number;
+      description?: string | null;
+      creditLimitMinor?: number;
+      includeInOverall?: number;
+      isDefault?: number;
+    },
+  ) => void;
+  deleteAccount: (id: string) => boolean;
   createCategory: (input: {
     name: string;
     kind: CategoryKind;
@@ -136,6 +172,25 @@ interface LedgerState {
     color: string;
   }) => void;
   deleteCategory: (id: string) => void;
+
+  createBudget: (input: {
+    title: string;
+    period: BudgetPeriod;
+    amountMinor: number;
+    currency: string;
+    categoryIds: readonly string[];
+  }) => void;
+  updateBudget: (
+    id: string,
+    input: {
+      title: string;
+      period: BudgetPeriod;
+      amountMinor: number;
+      currency: string;
+      categoryIds: readonly string[];
+    },
+  ) => void;
+  deleteBudget: (id: string) => void;
 
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   saveApiKey: (key: string) => Promise<void>;
@@ -177,6 +232,7 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
   loadingScan: false,
   isOnline: true,
   hasApiKey: false,
+  apiKeySource: "none",
   maskedApiKey: null,
   settings: { ...DEFAULT_SETTINGS },
 
@@ -188,9 +244,12 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
   periodExpenseMinor: 0,
   expenseStats: [],
   incomeStats: [],
+  cashFlowSeries: [],
+  topExpenseMerchants: [],
   readyQueueItems: [],
   pendingQueueCount: 0,
   aiQuality: null,
+  budgets: [],
 
   interval: {
     preset: "month",
@@ -217,9 +276,10 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
       return;
     }
     const repo = getRepository();
-    const [settings, apiKey, netState] = await Promise.all([
+    const [settings, apiKey, apiKeySource, netState] = await Promise.all([
       loadAppSettings(),
       getGeminiApiKey(),
+      getApiKeySource(),
       NetInfo.fetch(),
     ]);
 
@@ -228,6 +288,7 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
     set({
       settings,
       hasApiKey: Boolean(apiKey),
+      apiKeySource,
       maskedApiKey: maskApiKey(apiKey),
       isOnline,
       initialized: true,
@@ -274,7 +335,9 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
       start: bounds.start,
       end: bounds.end,
     });
-    const netBalanceMinor = accounts.reduce((sum, a) => sum + a.balanceMinor, 0);
+    const netBalanceMinor = accounts
+      .filter((a) => (a.includeInOverall ?? 1) === 1)
+      .reduce((sum, a) => sum + a.balanceMinor, 0);
     const periodTotals = repo.getPeriodTotals({
       start: bounds.start,
       end: bounds.end,
@@ -287,9 +350,21 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
       start: bounds.start,
       end: bounds.end,
     });
+    const cashFlowSeries = repo.getCashFlowSeries({
+      start: bounds.start,
+      end: bounds.end,
+    });
+    const topExpenseMerchants = repo.getTopMerchants("expense", {
+      start: bounds.start,
+      end: bounds.end,
+    });
     const readyQueueItems = repo.listScanQueue(["ready"]);
     const pendingQueueCount = repo.listScanQueue(["pending", "processing"]).length;
     const aiQuality = repo.getAiQualitySummary();
+    const budgets = repo.listBudgetsWithProgress(
+      interval.anchorDate,
+      settings.paydayStartDay,
+    );
 
     set({
       accounts,
@@ -300,9 +375,12 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
       periodExpenseMinor: periodTotals.expenseMinor,
       expenseStats,
       incomeStats,
+      cashFlowSeries,
+      topExpenseMerchants,
       readyQueueItems,
       pendingQueueCount,
       aiQuality,
+      budgets,
     });
   },
 
@@ -312,6 +390,17 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
         ...s.interval,
         preset,
         anchorDate: preset === "today" ? todayLocalDate() : s.interval.anchorDate,
+      },
+    }));
+    get().refreshData();
+  },
+
+  setIntervalDay: (isoDate) => {
+    set((s) => ({
+      interval: {
+        ...s.interval,
+        preset: "day",
+        anchorDate: isoDate,
       },
     }));
     get().refreshData();
@@ -616,10 +705,34 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
   createAccount: (input) => {
     getRepository().createAccount({
       ...input,
-      currency: get().settings.currency,
+      currency: input.currency ?? get().settings.currency,
     });
     get().refreshData();
     get().showToast(`Account "${input.name}" created`, "success");
+  },
+
+  updateAccount: (id, patch) => {
+    getRepository().updateAccount(id, patch);
+    get().refreshData();
+    get().showToast(
+      patch.archived === 1 ? "Account moved to archive" : "Account updated",
+      "success",
+    );
+  },
+
+  deleteAccount: (id) => {
+    try {
+      getRepository().deleteAccount(id);
+      get().refreshData();
+      get().showToast("Account deleted", "info");
+      return true;
+    } catch (err) {
+      get().showToast(
+        err instanceof Error ? err.message : "Could not delete account",
+        "warning",
+      );
+      return false;
+    }
   },
 
   createCategory: (input) => {
@@ -641,6 +754,24 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
     }
   },
 
+  createBudget: (input) => {
+    getRepository().createBudget(input);
+    get().refreshData();
+    get().showToast(`Budget "${input.title.trim()}" created`, "success");
+  },
+
+  updateBudget: (id, input) => {
+    getRepository().updateBudget(id, input);
+    get().refreshData();
+    get().showToast(`Budget "${input.title.trim()}" updated`, "success");
+  },
+
+  deleteBudget: (id) => {
+    getRepository().deleteBudget(id);
+    get().refreshData();
+    get().showToast("Budget deleted", "info");
+  },
+
   updateSettings: async (patch) => {
     const next: AppSettings = { ...get().settings, ...patch };
     set({ settings: next });
@@ -650,21 +781,29 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
 
   saveApiKey: async (key) => {
     await setGeminiApiKey(key);
-    const trimmed = key.trim();
+    const activeKey = await getGeminiApiKey();
+    const apiKeySource = await getApiKeySource();
     set({
-      hasApiKey: trimmed.length > 0,
-      maskedApiKey: maskApiKey(trimmed || null),
+      hasApiKey: Boolean(activeKey),
+      apiKeySource,
+      maskedApiKey: maskApiKey(activeKey),
     });
     get().showToast("Gemini API key saved securely on device", "success");
-    if (get().isOnline && trimmed.length > 0) {
+    if (get().isOnline && activeKey) {
       void get().processOfflineQueue();
     }
   },
 
   removeApiKey: async () => {
     await clearGeminiApiKey();
-    set({ hasApiKey: false, maskedApiKey: null });
-    get().showToast("Gemini API key removed", "info");
+    const activeKey = await getGeminiApiKey();
+    const apiKeySource = await getApiKeySource();
+    set({
+      hasApiKey: Boolean(activeKey),
+      apiKeySource,
+      maskedApiKey: maskApiKey(activeKey),
+    });
+    get().showToast("Saved device API key removed", "info");
   },
 
   requestScanWithConsent: (origin) => {

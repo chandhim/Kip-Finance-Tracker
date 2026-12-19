@@ -42,6 +42,10 @@ export interface Account {
   icon: string | null;
   color: string | null;
   archived: number;
+  description?: string | null;
+  creditLimitMinor?: number;
+  includeInOverall?: number;
+  isDefault?: number;
 }
 
 export interface AccountWithBalance extends Account {
@@ -174,6 +178,8 @@ export interface DuplicateMatch {
   reason: string;
 }
 
+export type ThemeMode = "dark" | "light" | "system";
+
 export interface AppSettings {
   currency: string;
   paydayStartDay: number; // 1..28
@@ -185,4 +191,27 @@ export interface AppSettings {
   consentAccepted: boolean;
   consentAcceptedAt: string | null;
   hideBalances: boolean;
+  themeMode: ThemeMode;
+}
+
+export type BudgetPeriod = "weekly" | "monthly" | "yearly";
+
+export interface Budget {
+  id: string;
+  title: string;
+  period: BudgetPeriod;
+  amountMinor: number;
+  currency: string;
+  categoryIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BudgetWithProgress extends Budget {
+  categories: Category[];
+  spentMinor: number;
+  remainingMinor: number;
+  percentage: number;
+  periodLabel: string;
+  isOverBudget: boolean;
 }

@@ -243,6 +243,154 @@ describe("M2 — SQLite schema, constraints, derived balances & transfers", () =
     repo.restoreTransaction(deleted!);
     expect(repo.listTransactions()).toHaveLength(1);
   });
+
+  it("creates, tracks live spend, updates, and deletes category budgets", () => {
+    const repo = new SlipLedgerRepository(createInMemoryNodeSqliteDriver());
+    repo.initialize();
+
+    const budget = repo.createBudget({
+      title: "Monthly Food & Fuel",
+      period: "monthly",
+      amountMinor: 800_000, // 8,000 LKR
+      currency: "LKR",
+      categoryIds: ["cat_groceries", "cat_fuel"],
+    });
+
+    // Expense in included category (Groceries): 5,000 LKR
+    repo.confirmTransaction({
+      draft: {
+        type: "expense",
+        accountId: "acc_card",
+        toAccountId: null,
+        categoryId: "cat_groceries",
+        amountMinor: 500_000,
+        taxMinor: 0,
+        feeMinor: 0,
+        currency: "LKR",
+        occurredAt: "2026-12-10",
+        merchantNormalized: "keells super",
+        comment: null,
+        attachmentUri: null,
+        slipSha256: null,
+        source: "manual",
+      },
+    });
+
+    // Expense in excluded category (Dining): should NOT count
+    repo.confirmTransaction({
+      draft: {
+        type: "expense",
+        accountId: "acc_cash",
+        toAccountId: null,
+        categoryId: "cat_dining",
+        amountMinor: 200_000,
+        taxMinor: 0,
+        feeMinor: 0,
+        currency: "LKR",
+        occurredAt: "2026-12-12",
+        merchantNormalized: "the fab",
+        comment: null,
+        attachmentUri: null,
+        slipSha256: null,
+        source: "manual",
+      },
+    });
+
+    const list = repo.listBudgetsWithProgress("2026-12-19", 1);
+    expect(list).toHaveLength(1);
+    expect(list[0].spentMinor).toBe(500_000);
+    expect(list[0].remainingMinor).toBe(300_000);
+    expect(list[0].isOverBudget).toBe(false);
+    expect(list[0].categories).toHaveLength(2);
+
+    // Update limit lower so budget becomes over-budget and add Dining
+    repo.updateBudget(budget.id, {
+      title: "Tight Budget",
+      period: "monthly",
+      amountMinor: 600_000,
+      currency: "LKR",
+      categoryIds: ["cat_groceries", "cat_dining"],
+    });
+
+    const updated = repo.listBudgetsWithProgress("2026-12-19", 1);
+    expect(updated[0].title).toBe("Tight Budget");
+    expect(updated[0].spentMinor).toBe(700_000);
+    expect(updated[0].remainingMinor).toBe(-100_000);
+    expect(updated[0].isOverBudget).toBe(true);
+
+    repo.deleteBudget(budget.id);
+    expect(repo.listBudgetsWithProgress("2026-12-19", 1)).toHaveLength(0);
+  });
+
+  it("supports includeInOverall balance flag, account period opening/closing summary, and safe account deletion", () => {
+    const repo = new SlipLedgerRepository(createInMemoryNodeSqliteDriver());
+    repo.initialize();
+
+    const extra = repo.createAccount({
+      name: "Hidden Stash",
+      groupType: "savings",
+      openingBalanceMinor: 500_000,
+      description: "emergency",
+      creditLimitMinor: 100_000,
+      includeInOverall: 0,
+    });
+
+    // Excluded from net balance
+    expect(repo.getNetBalanceMinor()).toBe(0);
+
+    // Add income before period & expense during period on acc_cash
+    repo.confirmTransaction({
+      draft: {
+        type: "income",
+        accountId: "acc_cash",
+        toAccountId: null,
+        categoryId: "cat_salary",
+        amountMinor: 100_000,
+        taxMinor: 0,
+        feeMinor: 0,
+        currency: "LKR",
+        occurredAt: "2026-11-20",
+        merchantNormalized: null,
+        comment: null,
+        attachmentUri: null,
+        slipSha256: null,
+        source: "manual",
+      },
+    });
+    repo.confirmTransaction({
+      draft: {
+        type: "expense",
+        accountId: "acc_cash",
+        toAccountId: null,
+        categoryId: "cat_dining",
+        amountMinor: 38_000,
+        taxMinor: 0,
+        feeMinor: 0,
+        currency: "LKR",
+        occurredAt: "2026-12-05",
+        merchantNormalized: null,
+        comment: "breakfast",
+        attachmentUri: null,
+        slipSha256: null,
+        source: "manual",
+      },
+    });
+
+    const summary = repo.getAccountPeriodSummary("acc_cash", {
+      start: "2026-12-01",
+      end: "2026-12-31",
+    });
+    expect(summary.openingBalanceMinor).toBe(100_000);
+    expect(summary.periodDeltaMinor).toBe(-38_000);
+    expect(summary.closingBalanceMinor).toBe(62_000);
+    expect(summary.operationCount).toBe(1);
+
+    // Account with transactions cannot be hard-deleted
+    expect(() => repo.deleteAccount("acc_cash")).toThrow(/archive/i);
+    // Account without transactions can be deleted
+    repo.deleteAccount(extra.id);
+    expect(repo.getAccountsWithBalances().some((a) => a.id === extra.id)).toBe(false);
+  });
 });
 
 describe("M5b & M6 — Live pipeline wiring, extraction cache, merchant memory, few-shot, and scan queue", () => {

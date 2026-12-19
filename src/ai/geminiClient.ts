@@ -55,6 +55,7 @@ interface GeminiApiResponse {
     content?: {
       parts?: Array<{
         text?: string;
+        thought?: boolean;
       }>;
     };
   }>;
@@ -168,9 +169,18 @@ export async function extract(
             latencyMs,
           );
         }
+        let detail = "";
+        try {
+          const errJson = (await response.json()) as GeminiApiResponse;
+          if (errJson.error?.message) {
+            detail = `: ${errJson.error.message}`;
+          }
+        } catch {
+          // Ignore non-JSON error bodies
+        }
         throw new GeminiClientError(
           "error",
-          `Gemini API error (HTTP ${status}).`,
+          `Gemini API error (HTTP ${status})${detail}`,
           status,
           retries,
           latencyMs,
@@ -180,7 +190,8 @@ export async function extract(
       const payload = (await response.json()) as GeminiApiResponse;
       const rawText =
         payload.candidates?.[0]?.content?.parts
-          ?.map((p) => p.text ?? "")
+          ?.filter((p) => !p.thought && typeof p.text === "string")
+          .map((p) => p.text ?? "")
           .join("")
           .trim() ?? "";
 
@@ -266,19 +277,24 @@ export type KeyValidationResult =
  */
 export async function validateApiKey(
   apiKey: string,
-  modelId: string = "gemini-2.5-flash",
+  modelId: string = "gemini-3.5-flash-lite",
   fetchImpl: FetchLike = fetch,
 ): Promise<KeyValidationResult> {
   const cleaned = apiKey.trim();
   if (!cleaned) {
     return { ok: false, message: "API key is empty." };
   }
-  const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(modelId)}?key=${encodeURIComponent(cleaned)}`;
+  const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(cleaned)}`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10_000);
+  const timer = setTimeout(() => controller.abort(), 15_000);
   try {
     const res = await fetchImpl(endpoint, {
-      method: "GET",
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: "ok" }] }],
+        generationConfig: { maxOutputTokens: 1 },
+      }),
       signal: controller.signal,
     });
     clearTimeout(timer);
@@ -289,7 +305,10 @@ export async function validateApiKey(
       return { ok: false, message: "Invalid or unauthorized Gemini API key." };
     }
     if (res.status === 404) {
-      return { ok: false, message: `Model "${modelId}" not available for this key.` };
+      return { ok: false, message: `Model "${modelId}" is not available for this key.` };
+    }
+    if (res.status === 429) {
+      return { ok: false, message: "Key is valid, but currently rate-limited (HTTP 429)." };
     }
     return { ok: false, message: `Gemini returned HTTP ${res.status}.` };
   } catch (err) {
