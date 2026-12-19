@@ -1,21 +1,25 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { PROTECTED_CATEGORY_NAMES } from "../../db/seed";
+import { formatMoney } from "../../domain/money";
 import type { CategoryKind } from "../../domain/types";
 import { useLedgerStore } from "../../store/useLedgerStore";
+import { OverallBalanceHeader } from "../../ui/OverallBalanceHeader";
 import { COLORS } from "../../ui/theme";
+import { TimeIntervalBar } from "../../ui/TimeIntervalPicker";
+import { useSlipScanner } from "../../ui/useSlipScanner";
 
 const COLOR_SWATCHES = [
+  "#818CF8",
+  "#F472B6",
+  "#38BDF8",
   "#34D399",
-  "#F87171",
-  "#A8C7FA",
   "#FBBF24",
   "#FB923C",
+  "#F87171",
   "#A78BFA",
-  "#F472B6",
-  "#2DD4BF",
 ];
 
 const ICON_OPTIONS = [
@@ -28,17 +32,24 @@ const ICON_OPTIONS = [
   "cellphone",
   "shopping",
   "medical-bag",
-  "home",
-  "briefcase",
-  "gift",
+  "home-outline",
+  "briefcase-outline",
+  "gift-outline",
 ];
 
 export default function CategoriesScreen() {
   const categories = useLedgerStore((s) => s.categories);
+  const expenseStats = useLedgerStore((s) => s.expenseStats);
+  const incomeStats = useLedgerStore((s) => s.incomeStats);
+  const periodExpenseMinor = useLedgerStore((s) => s.periodExpenseMinor);
+  const periodIncomeMinor = useLedgerStore((s) => s.periodIncomeMinor);
+  const settings = useLedgerStore((s) => s.settings);
   const openNewEntry = useLedgerStore((s) => s.openNewEntry);
   const createCategory = useLedgerStore((s) => s.createCategory);
   const deleteCategory = useLedgerStore((s) => s.deleteCategory);
   const showToast = useLedgerStore((s) => s.showToast);
+
+  const { promptScanSource } = useSlipScanner();
 
   const [kind, setKind] = useState<CategoryKind>("expense");
   const [addOpen, setAddOpen] = useState(false);
@@ -47,6 +58,21 @@ export default function CategoriesScreen() {
   const [newColor, setNewColor] = useState(COLOR_SWATCHES[0]);
 
   const filtered = categories.filter((c) => c.kind === kind);
+
+  const totalsByCategoryId = useMemo(() => {
+    const map = new Map<string, number>();
+    const activeStats = kind === "expense" ? expenseStats : incomeStats;
+    for (const s of activeStats) {
+      map.set(s.categoryId, s.totalMinor);
+    }
+    return map;
+  }, [kind, expenseStats, incomeStats]);
+
+  const formatAmount = (minor: number) =>
+    formatMoney(minor, settings.currency, {
+      hideValue: settings.hideBalances,
+      showDecimals: false,
+    });
 
   const handleAdd = () => {
     if (!newName.trim()) {
@@ -84,80 +110,108 @@ export default function CategoriesScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={["top"]}>
-      <View className="px-4 pt-3 pb-2">
-        <View className="flex-row items-center justify-between mb-3">
-          <Text className="text-text text-xl font-bold">Categories</Text>
-          <Pressable
-            onPress={() => setAddOpen(true)}
-            className="flex-row items-center gap-1 px-3 py-1.5 rounded-xl bg-surface-elevated border border-border"
-          >
-            <MaterialCommunityIcons name="plus" size={16} color={COLORS.accent} />
-            <Text className="text-accent text-xs font-semibold">Add</Text>
-          </Pressable>
-        </View>
+      <OverallBalanceHeader
+        rightIcon="camera-outline"
+        onRightPress={promptScanSource}
+        rightAccessibilityLabel="Scan slip"
+      />
 
-        <View className="flex-row bg-surface rounded-xl p-1 border border-border">
-          {(["expense", "income"] as const).map((k) => {
-            const active = kind === k;
-            return (
-              <Pressable
-                key={k}
-                onPress={() => setKind(k)}
-                className={`flex-1 py-2.5 rounded-lg items-center ${
-                  active
-                    ? k === "expense"
-                      ? "bg-expense/20"
-                      : "bg-income/20"
-                    : ""
-                }`}
-              >
-                <Text
-                  className={`text-sm font-semibold capitalize ${
-                    active
-                      ? k === "expense"
-                        ? "text-expense"
-                        : "text-income"
-                      : "text-text-muted"
-                  }`}
-                >
-                  {k}
-                </Text>
-              </Pressable>
-            );
-          })}
+      <TimeIntervalBar />
+
+      {/* Segmented Expenses / Incomes Switcher with Live Totals (exact Screenshot 12) */}
+      <View className="px-4 mt-2 mb-4">
+        <View className="flex-row bg-surface rounded-2xl p-1.5 border border-border/60">
+          <Pressable
+            onPress={() => setKind("expense")}
+            className={`flex-1 py-3 px-2 rounded-xl items-center ${
+              kind === "expense" ? "bg-bg" : ""
+            }`}
+          >
+            <Text
+              className={`text-xs font-medium mb-1 ${
+                kind === "expense" ? "text-text" : "text-text-muted"
+              }`}
+            >
+              Expenses
+            </Text>
+            <Text className="text-expense text-lg font-semibold" numberOfLines={1}>
+              {formatAmount(periodExpenseMinor)}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setKind("income")}
+            className={`flex-1 py-3 px-2 rounded-xl items-center ${
+              kind === "income" ? "bg-bg" : ""
+            }`}
+          >
+            <Text
+              className={`text-xs font-medium mb-1 ${
+                kind === "income" ? "text-text" : "text-text-muted"
+              }`}
+            >
+              Incomes
+            </Text>
+            <Text className="text-income text-lg font-semibold" numberOfLines={1}>
+              {formatAmount(periodIncomeMinor)}
+            </Text>
+          </Pressable>
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 96 }}>
-        <Text className="text-text-muted text-xs mb-3">
-          Tap a tile to log a new {kind}. Long-press custom categories to delete.
-        </Text>
-        <View className="flex-row flex-wrap gap-3">
-          {filtered.map((cat) => (
-            <Pressable
-              key={cat.id}
-              onPress={() => openNewEntry({ type: kind, categoryId: cat.id })}
-              onLongPress={() => handleLongPress(cat.id, cat.name)}
-              className="w-[30.5%] bg-surface rounded-2xl p-3.5 items-center border border-border"
-            >
-              <View
-                className="w-12 h-12 rounded-2xl items-center justify-center mb-2"
-                style={{ backgroundColor: `${cat.color}24` }}
+      {/* 2-Column Category Grid Cards (exact Screenshot 12 layout) */}
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 96 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View className="flex-row flex-wrap justify-between gap-y-3">
+          {filtered.map((cat) => {
+            const spentMinor = totalsByCategoryId.get(cat.id) ?? 0;
+            return (
+              <Pressable
+                key={cat.id}
+                onPress={() => openNewEntry({ type: kind, categoryId: cat.id })}
+                onLongPress={() => handleLongPress(cat.id, cat.name)}
+                className="w-[48.5%] flex-row items-center gap-3 bg-bg rounded-2xl p-3 border border-border"
               >
-                <MaterialCommunityIcons
-                  name={cat.icon as keyof typeof MaterialCommunityIcons.glyphMap}
-                  size={24}
-                  color={cat.color}
-                />
-              </View>
-              <Text
-                className="text-text text-xs font-medium text-center"
-                numberOfLines={1}
-              >
-                {cat.name}
-              </Text>
-            </Pressable>
-          ))}
+                <View
+                  className="w-11 h-11 rounded-xl items-center justify-center"
+                  style={{ backgroundColor: `${cat.color}1E` }}
+                >
+                  <MaterialCommunityIcons
+                    name={cat.icon as keyof typeof MaterialCommunityIcons.glyphMap}
+                    size={21}
+                    color={cat.color}
+                  />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-text text-sm font-medium" numberOfLines={1}>
+                    {cat.name}
+                  </Text>
+                  <Text
+                    className="text-sm font-semibold mt-0.5"
+                    style={{
+                      color: spentMinor > 0 ? cat.color : COLORS.textMuted,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {formatAmount(spentMinor)}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
+
+          {/* Dashed "+ Add" tile matching Screenshot 12 */}
+          <Pressable
+            onPress={() => setAddOpen(true)}
+            className="w-[48.5%] flex-row items-center gap-3 rounded-2xl p-3 border border-dashed border-border"
+          >
+            <View className="w-11 h-11 rounded-xl bg-surface items-center justify-center">
+              <MaterialCommunityIcons name="plus" size={21} color={COLORS.textMuted} />
+            </View>
+            <Text className="text-text-muted text-sm font-medium">Add</Text>
+          </Pressable>
         </View>
       </ScrollView>
 
@@ -168,9 +222,9 @@ export default function CategoriesScreen() {
         animationType="fade"
         onRequestClose={() => setAddOpen(false)}
       >
-        <View className="flex-1 bg-black/70 items-center justify-center px-5">
-          <View className="w-full max-w-md bg-surface rounded-2xl border border-border p-5">
-            <Text className="text-text text-lg font-semibold mb-3">
+        <View className="flex-1 bg-black/75 items-center justify-center px-5">
+          <View className="w-full max-w-md bg-surface rounded-3xl border border-border p-5">
+            <Text className="text-text text-xl font-semibold mb-4">
               New {kind === "expense" ? "Expense" : "Income"} Category
             </Text>
             <TextInput
@@ -178,15 +232,15 @@ export default function CategoriesScreen() {
               onChangeText={setNewName}
               placeholder="Category name"
               placeholderTextColor={COLORS.textMuted}
-              className="bg-bg text-text rounded-xl px-3.5 py-2.5 border border-border mb-3"
+              className="bg-bg text-text rounded-2xl px-4 py-3 border border-border mb-4"
             />
             <Text className="text-text-muted text-xs mb-2">Color</Text>
-            <View className="flex-row flex-wrap gap-2 mb-3">
+            <View className="flex-row flex-wrap gap-2.5 mb-4">
               {COLOR_SWATCHES.map((c) => (
                 <Pressable
                   key={c}
                   onPress={() => setNewColor(c)}
-                  className="w-8 h-8 rounded-full items-center justify-center"
+                  className="w-8 h-8 rounded-full"
                   style={{
                     backgroundColor: c,
                     borderWidth: newColor === c ? 3 : 0,
@@ -196,14 +250,14 @@ export default function CategoriesScreen() {
               ))}
             </View>
             <Text className="text-text-muted text-xs mb-2">Icon</Text>
-            <View className="flex-row flex-wrap gap-2 mb-4">
+            <View className="flex-row flex-wrap gap-2 mb-5">
               {ICON_OPTIONS.map((ic) => (
                 <Pressable
                   key={ic}
                   onPress={() => setNewIcon(ic)}
                   className={`w-10 h-10 rounded-xl items-center justify-center border ${
                     newIcon === ic
-                      ? "bg-accent/20 border-accent"
+                      ? "bg-surface-active border-accent"
                       : "bg-bg border-border"
                   }`}
                 >
@@ -215,18 +269,18 @@ export default function CategoriesScreen() {
                 </Pressable>
               ))}
             </View>
-            <View className="flex-row gap-2.5">
+            <View className="flex-row gap-3">
               <Pressable
                 onPress={() => setAddOpen(false)}
-                className="flex-1 py-3 rounded-xl bg-surface-elevated border border-border items-center"
+                className="flex-1 py-3.5 rounded-full bg-surface-elevated items-center"
               >
-                <Text className="text-text-muted font-medium">Cancel</Text>
+                <Text className="text-text-muted font-semibold">Cancel</Text>
               </Pressable>
               <Pressable
                 onPress={handleAdd}
-                className="flex-1 py-3 rounded-xl bg-accent items-center"
+                className="flex-1 py-3.5 rounded-full bg-accent items-center"
               >
-                <Text className="text-bg font-semibold">Add</Text>
+                <Text className="text-bg font-bold">Save</Text>
               </Pressable>
             </View>
           </View>

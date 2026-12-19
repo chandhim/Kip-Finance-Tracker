@@ -5,10 +5,11 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        bg: "#12151A",
-        surface: "#1C2128",
-        "surface-elevated": "#252B34",
-        border: "#2D343F",
+        bg: "#0F1217",
+        surface: "#171C24",
+        "surface-elevated": "#202733",
+        "surface-active": "#2C384B",
+        border: "#262E3A",
         accent: "#A8C7FA",
         income: "#34D399",
         expense: "#F87171",

@@ -40,7 +40,7 @@ import {
   type TransactionType,
   type TransactionWithDetails,
 } from "../domain/types";
-import { clearGeminiApiKey, getGeminiApiKey, maskApiKey, setGeminiApiKey } from "./secureKey";
+import { clearGeminiApiKey, getApiKeySource, getGeminiApiKey, maskApiKey, setGeminiApiKey } from "./secureKey";
 import { DEFAULT_SETTINGS, loadAppSettings, saveAppSettings } from "./settingsStorage";
 
 export interface EntrySheetDraft {
@@ -76,6 +76,7 @@ interface LedgerState {
   loadingScan: boolean;
   isOnline: boolean;
   hasApiKey: boolean;
+  apiKeySource: "device" | "dev_env" | "none";
   maskedApiKey: string | null;
   settings: AppSettings;
 
@@ -177,6 +178,7 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
   loadingScan: false,
   isOnline: true,
   hasApiKey: false,
+  apiKeySource: "none",
   maskedApiKey: null,
   settings: { ...DEFAULT_SETTINGS },
 
@@ -217,9 +219,10 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
       return;
     }
     const repo = getRepository();
-    const [settings, apiKey, netState] = await Promise.all([
+    const [settings, apiKey, apiKeySource, netState] = await Promise.all([
       loadAppSettings(),
       getGeminiApiKey(),
+      getApiKeySource(),
       NetInfo.fetch(),
     ]);
 
@@ -228,6 +231,7 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
     set({
       settings,
       hasApiKey: Boolean(apiKey),
+      apiKeySource,
       maskedApiKey: maskApiKey(apiKey),
       isOnline,
       initialized: true,
@@ -650,21 +654,29 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
 
   saveApiKey: async (key) => {
     await setGeminiApiKey(key);
-    const trimmed = key.trim();
+    const activeKey = await getGeminiApiKey();
+    const apiKeySource = await getApiKeySource();
     set({
-      hasApiKey: trimmed.length > 0,
-      maskedApiKey: maskApiKey(trimmed || null),
+      hasApiKey: Boolean(activeKey),
+      apiKeySource,
+      maskedApiKey: maskApiKey(activeKey),
     });
     get().showToast("Gemini API key saved securely on device", "success");
-    if (get().isOnline && trimmed.length > 0) {
+    if (get().isOnline && activeKey) {
       void get().processOfflineQueue();
     }
   },
 
   removeApiKey: async () => {
     await clearGeminiApiKey();
-    set({ hasApiKey: false, maskedApiKey: null });
-    get().showToast("Gemini API key removed", "info");
+    const activeKey = await getGeminiApiKey();
+    const apiKeySource = await getApiKeySource();
+    set({
+      hasApiKey: Boolean(activeKey),
+      apiKeySource,
+      maskedApiKey: maskApiKey(activeKey),
+    });
+    get().showToast("Saved device API key removed", "info");
   },
 
   requestScanWithConsent: (origin) => {

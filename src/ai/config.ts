@@ -18,10 +18,17 @@ export interface AiConfig {
 }
 
 export const AVAILABLE_GEMINI_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.5-flash",
+  "gemini-3.8-flash",
+  "gemini-flash-lite-latest",
+] as const;
+
+export const DEPRECATED_GEMINI_MODELS = new Set<string>([
   "gemini-2.5-flash",
   "gemini-2.5-flash-lite",
   "gemini-2.0-flash",
-] as const;
+]);
 
 export const AVAILABLE_PROMPT_VERSIONS: readonly PromptVersion[] = [
   "v1",
@@ -29,7 +36,7 @@ export const AVAILABLE_PROMPT_VERSIONS: readonly PromptVersion[] = [
   "v3",
 ];
 
-export const MODEL_ID = "gemini-2.5-flash";
+export const MODEL_ID = "gemini-3.5-flash-lite";
 export const PROMPT_VERSION: PromptVersion = "v3";
 export const CONFIDENCE_VERSION = "c1";
 

@@ -29,20 +29,43 @@ export function AccountPickerSheet({
   const regular = accounts.filter((a) => a.groupType === "account" && a.id !== excludeId);
   const savings = accounts.filter((a) => a.groupType === "savings" && a.id !== excludeId);
 
-  const renderGroup = (label: string, items: AccountWithBalance[]) => {
+  const regularTotal = regular.reduce((s, a) => s + a.balanceMinor, 0);
+  const savingsTotal = savings.reduce((s, a) => s + a.balanceMinor, 0);
+  const currency = accounts[0]?.currency ?? "LKR";
+
+  const renderGroup = (label: string, totalMinor: number, items: AccountWithBalance[]) => {
     if (items.length === 0) {
       return null;
     }
+    const totalColor =
+      totalMinor < 0
+        ? COLORS.expense
+        : totalMinor > 0
+          ? COLORS.income
+          : COLORS.textMuted;
+
     return (
-      <View className="mb-4">
-        <Text className="text-text-muted text-xs uppercase tracking-wider mb-2 px-1">
-          {label}
-        </Text>
-        <View className="gap-2">
+      <View className="mb-5">
+        <View className="flex-row items-center justify-between mb-3 px-1">
+          <Text className="text-text text-base font-medium">{label}</Text>
+          <Text className="text-base font-semibold" style={{ color: totalColor }}>
+            {formatMoney(totalMinor, currency, {
+              hideValue: hideBalances,
+              showDecimals: false,
+            })}
+          </Text>
+        </View>
+
+        <View className="gap-3">
           {items.map((acc) => {
             const isSelected = acc.id === selectedId;
             const balanceColor =
-              acc.balanceMinor < 0 ? COLORS.expense : COLORS.income;
+              acc.balanceMinor < 0
+                ? COLORS.expense
+                : acc.balanceMinor > 0
+                  ? COLORS.income
+                  : COLORS.textMuted;
+
             return (
               <Pressable
                 key={acc.id}
@@ -50,33 +73,41 @@ export function AccountPickerSheet({
                   onSelect(acc.id);
                   onClose();
                 }}
-                className={`flex-row items-center justify-between p-3.5 rounded-xl border ${
+                className={`flex-row items-center gap-3.5 p-4 rounded-2xl border ${
                   isSelected
-                    ? "bg-accent/15 border-accent"
-                    : "bg-surface-elevated border-border"
+                    ? "bg-surface-active/40 border-accent"
+                    : "bg-bg border-border"
                 }`}
               >
-                <View className="flex-row items-center gap-3">
-                  <View
-                    className="w-9 h-9 rounded-xl items-center justify-center"
-                    style={{ backgroundColor: `${acc.color ?? COLORS.accent}25` }}
-                  >
-                    <MaterialCommunityIcons
-                      name={(acc.icon ?? "wallet") as keyof typeof MaterialCommunityIcons.glyphMap}
-                      size={18}
-                      color={acc.color ?? COLORS.accent}
-                    />
-                  </View>
-                  <Text className="text-text font-medium text-sm">{acc.name}</Text>
-                </View>
-                <Text
-                  className="font-semibold text-sm"
-                  style={{ color: balanceColor }}
+                <View
+                  className="w-12 h-12 rounded-xl items-center justify-center"
+                  style={{ backgroundColor: `${acc.color ?? COLORS.accent}1E` }}
                 >
-                  {formatMoney(acc.balanceMinor, acc.currency, {
-                    hideValue: hideBalances,
-                  })}
-                </Text>
+                  <MaterialCommunityIcons
+                    name={(acc.icon ?? "wallet-outline") as keyof typeof MaterialCommunityIcons.glyphMap}
+                    size={22}
+                    color={acc.color ?? COLORS.accent}
+                  />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-text text-sm font-medium">{acc.name}</Text>
+                  <Text
+                    className="text-lg font-semibold mt-0.5"
+                    style={{ color: balanceColor }}
+                  >
+                    {formatMoney(acc.balanceMinor, acc.currency, {
+                      hideValue: hideBalances,
+                      showDecimals: false,
+                    })}
+                  </Text>
+                </View>
+                {isSelected ? (
+                  <MaterialCommunityIcons
+                    name="check-circle"
+                    size={20}
+                    color={COLORS.accent}
+                  />
+                ) : null}
               </Pressable>
             );
           })}
@@ -87,16 +118,18 @@ export function AccountPickerSheet({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable className="flex-1 bg-black/65 justify-end" onPress={onClose}>
+      <Pressable className="flex-1 bg-black/70 justify-end" onPress={onClose}>
         <Pressable
           onPress={(e) => e.stopPropagation()}
-          className="bg-surface rounded-t-3xl border-t border-border p-5 pb-8 max-h-[75%]"
+          className="bg-surface rounded-t-3xl border-t border-border px-5 pt-3 pb-8 max-h-[78%]"
         >
           <View className="w-10 h-1 rounded-full bg-border self-center mb-4" />
-          <Text className="text-text text-base font-semibold mb-4">{title}</Text>
-          <ScrollView>
-            {renderGroup("Accounts", regular)}
-            {renderGroup("Savings", savings)}
+          <Text className="text-text text-xl font-semibold text-center mb-5">
+            {title}
+          </Text>
+          <ScrollView showsVerticalScrollIndicator={false}>
+            {renderGroup("Accounts", regularTotal, regular)}
+            {renderGroup("Savings", savingsTotal, savings)}
           </ScrollView>
         </Pressable>
       </Pressable>

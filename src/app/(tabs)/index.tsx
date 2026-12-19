@@ -5,20 +5,23 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { formatMoney, parseMajorInput } from "../../domain/money";
 import type { AccountGroupType, AccountWithBalance } from "../../domain/types";
 import { useLedgerStore } from "../../store/useLedgerStore";
+import { OverallBalanceHeader } from "../../ui/OverallBalanceHeader";
 import { COLORS } from "../../ui/theme";
 import { useSlipScanner } from "../../ui/useSlipScanner";
 
+type AccountsSubTab = "accounts" | "total";
+
 export default function AccountsScreen() {
   const accounts = useLedgerStore((s) => s.accounts);
-  const netBalanceMinor = useLedgerStore((s) => s.netBalanceMinor);
   const settings = useLedgerStore((s) => s.settings);
-  const updateSettings = useLedgerStore((s) => s.updateSettings);
   const openNewEntry = useLedgerStore((s) => s.openNewEntry);
   const createAccount = useLedgerStore((s) => s.createAccount);
   const showToast = useLedgerStore((s) => s.showToast);
 
   const { promptScanSource } = useSlipScanner();
 
+  const [subTab, setSubTab] = useState<AccountsSubTab>("accounts");
+  const [showTip, setShowTip] = useState(true);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [name, setName] = useState("");
   const [groupType, setGroupType] = useState<AccountGroupType>("account");
@@ -29,6 +32,13 @@ export default function AccountsScreen() {
 
   const regularTotal = regularAccounts.reduce((s, a) => s + a.balanceMinor, 0);
   const savingsTotal = savingsAccounts.reduce((s, a) => s + a.balanceMinor, 0);
+
+  const openAddModal = (defaultGroup: AccountGroupType) => {
+    setGroupType(defaultGroup);
+    setName("");
+    setOpeningText("0");
+    setAddModalOpen(true);
+  };
 
   const handleCreateAccount = () => {
     if (!name.trim()) {
@@ -44,138 +54,267 @@ export default function AccountsScreen() {
       name: name.trim(),
       groupType,
       openingBalanceMinor: openingMinor,
-      icon: groupType === "savings" ? "piggy-bank" : "bank",
-      color: groupType === "savings" ? COLORS.warning : COLORS.accent,
+      icon: groupType === "savings" ? "auto-fix" : "credit-card-outline",
+      color: groupType === "savings" ? "#A78BFA" : COLORS.accent,
     });
-    setName("");
-    setOpeningText("0");
     setAddModalOpen(false);
   };
 
-  const renderCard = (acc: AccountWithBalance) => {
-    const color = acc.balanceMinor < 0 ? COLORS.expense : COLORS.income;
+  const formatAmount = (minor: number, currency: string) =>
+    formatMoney(minor, currency, {
+      hideValue: settings.hideBalances,
+      showDecimals: false,
+    });
+
+  const renderAccountCard = (acc: AccountWithBalance) => {
+    const balanceColor =
+      acc.balanceMinor < 0
+        ? COLORS.expense
+        : acc.balanceMinor > 0
+          ? COLORS.income
+          : COLORS.textMuted;
+
     return (
       <Pressable
         key={acc.id}
         onPress={() => openNewEntry({ accountId: acc.id })}
-        className="flex-row items-center justify-between bg-surface rounded-2xl p-4 border border-border mb-2.5"
+        className="flex-row items-center gap-3.5 bg-bg rounded-2xl p-4 border border-border mb-3"
       >
-        <View className="flex-row items-center gap-3.5">
-          <View
-            className="w-11 h-11 rounded-2xl items-center justify-center"
-            style={{ backgroundColor: `${acc.color ?? COLORS.accent}22` }}
+        <View
+          className="w-12 h-12 rounded-xl items-center justify-center"
+          style={{ backgroundColor: `${acc.color ?? COLORS.accent}1E` }}
+        >
+          <MaterialCommunityIcons
+            name={(acc.icon ?? "wallet-outline") as keyof typeof MaterialCommunityIcons.glyphMap}
+            size={23}
+            color={acc.color ?? COLORS.accent}
+          />
+        </View>
+
+        <View className="flex-1">
+          <Text className="text-text text-sm font-medium">{acc.name}</Text>
+          <Text
+            className="text-lg font-semibold mt-0.5"
+            style={{ color: balanceColor }}
           >
-            <MaterialCommunityIcons
-              name={(acc.icon ?? "wallet") as keyof typeof MaterialCommunityIcons.glyphMap}
-              size={22}
-              color={acc.color ?? COLORS.accent}
-            />
+            {formatAmount(acc.balanceMinor, acc.currency)}
+          </Text>
+        </View>
+
+        <Pressable
+          onPress={() => openNewEntry({ type: "transfer", accountId: acc.id })}
+          className="w-9 h-9 rounded-xl bg-surface items-center justify-center border border-border"
+          accessibilityLabel={`Transfer from ${acc.name}`}
+        >
+          <MaterialCommunityIcons
+            name="swap-horizontal"
+            size={18}
+            color={COLORS.textMuted}
+          />
+        </Pressable>
+      </Pressable>
+    );
+  };
+
+  const renderTotalSummaryCard = (title: string, list: AccountWithBalance[]) => {
+    const assetsMinor = list
+      .filter((a) => a.balanceMinor > 0)
+      .reduce((s, a) => s + a.balanceMinor, 0);
+    const debtMinor = list
+      .filter((a) => a.balanceMinor < 0)
+      .reduce((s, a) => s + a.balanceMinor, 0);
+    const netMinor = assetsMinor + debtMinor;
+    const isNegative = netMinor < 0;
+
+    return (
+      <View className="mb-5">
+        <Text className="text-text text-lg font-medium mb-2.5 px-1">{title}</Text>
+        <View className="rounded-2xl border border-border overflow-hidden bg-bg">
+          <View className="p-4 gap-3">
+            <View className="flex-row items-center justify-between">
+              <Text className="text-text text-base font-medium">{settings.currency}</Text>
+              <Text className="text-income text-base font-semibold">
+                {formatAmount(assetsMinor, settings.currency)}
+              </Text>
+            </View>
+            <View className="flex-row items-center justify-between">
+              <View className="flex-row items-center gap-2">
+                <View className="w-2 h-2 rounded-full bg-text" />
+                <Text className="text-text text-base">Debt</Text>
+              </View>
+              <Text className="text-expense text-base font-semibold">
+                {formatAmount(debtMinor, settings.currency)}
+              </Text>
+            </View>
           </View>
-          <View>
-            <Text className="text-text text-base font-semibold">{acc.name}</Text>
-            <Text className="text-text-muted text-xs capitalize">
-              {acc.groupType} • {acc.currency}
+
+          <View
+            className="py-3.5 items-center border-t"
+            style={{
+              backgroundColor: isNegative
+                ? "rgba(248, 113, 113, 0.12)"
+                : "rgba(52, 211, 153, 0.12)",
+              borderTopColor: isNegative
+                ? "rgba(248, 113, 113, 0.35)"
+                : "rgba(52, 211, 153, 0.35)",
+            }}
+          >
+            <Text
+              className="text-lg font-semibold"
+              style={{ color: isNegative ? COLORS.expense : COLORS.income }}
+            >
+              {formatAmount(netMinor, settings.currency)}
             </Text>
           </View>
         </View>
-        <Text className="text-base font-bold" style={{ color }}>
-          {formatMoney(acc.balanceMinor, acc.currency, {
-            hideValue: settings.hideBalances,
-          })}
-        </Text>
-      </Pressable>
+      </View>
     );
   };
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={["top"]}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 100 }}>
-        {/* Net Balance Header */}
-        <View className="bg-surface rounded-3xl p-5 border border-border mb-5">
-          <View className="flex-row items-center justify-between mb-1">
-            <Text className="text-text-muted text-xs uppercase tracking-wider font-semibold">
-              Net Balance
+      <OverallBalanceHeader
+        leftIcon="camera-outline"
+        onLeftPress={promptScanSource}
+        leftAccessibilityLabel="Scan receipt or bank slip"
+        rightIcon="plus"
+        onRightPress={() => openAddModal("account")}
+        rightAccessibilityLabel="Add financial account"
+      />
+
+      {/* Clean Underline Sub-Tabs: Accounts | Total (matching Screenshots 13-15) */}
+      <View className="flex-row border-b border-border">
+        {(
+          [
+            ["accounts", "Accounts"],
+            ["total", "Total"],
+          ] as const
+        ).map(([key, label]) => {
+          const active = subTab === key;
+          return (
+            <Pressable
+              key={key}
+              onPress={() => setSubTab(key)}
+              className={`flex-1 py-3 items-center border-b-2 ${
+                active ? "border-accent" : "border-transparent"
+              }`}
+            >
+              <Text
+                className={`text-sm font-semibold ${
+                  active ? "text-text" : "text-text-muted"
+                }`}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <ScrollView
+        contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {subTab === "accounts" ? (
+          <>
+            {/* Dismissible Info Banner */}
+            {showTip ? (
+              <Pressable
+                onPress={promptScanSource}
+                className="flex-row items-center gap-3 bg-surface rounded-2xl px-4 py-3.5 mb-5 border border-border/70"
+              >
+                <MaterialCommunityIcons
+                  name="information-outline"
+                  size={22}
+                  color={COLORS.text}
+                />
+                <Text className="text-text text-xs leading-5 flex-1">
+                  Tap an account to add an entry, or tap here to scan a receipt/bank slip with AI confidence checks.
+                </Text>
+                <Pressable onPress={() => setShowTip(false)} hitSlop={8}>
+                  <MaterialCommunityIcons name="close" size={18} color={COLORS.textMuted} />
+                </Pressable>
+              </Pressable>
+            ) : null}
+
+            {/* Accounts Group */}
+            <View className="flex-row items-center justify-between mb-3 px-1">
+              <Text className="text-text text-lg font-medium">Accounts</Text>
+              <Text
+                className="text-base font-semibold"
+                style={{
+                  color:
+                    regularTotal < 0
+                      ? COLORS.expense
+                      : regularTotal > 0
+                        ? COLORS.income
+                        : COLORS.textMuted,
+                }}
+              >
+                {formatAmount(regularTotal, settings.currency)}
+              </Text>
+            </View>
+            {regularAccounts.map(renderAccountCard)}
+
+            <Pressable
+              onPress={() => openAddModal("account")}
+              className="flex-row items-center gap-3.5 rounded-2xl p-4 border border-dashed border-border mb-6"
+            >
+              <View className="w-11 h-11 rounded-xl bg-surface items-center justify-center">
+                <MaterialCommunityIcons name="plus" size={22} color={COLORS.textMuted} />
+              </View>
+              <Text className="text-text-muted text-base font-medium">
+                Add financial account
+              </Text>
+            </Pressable>
+
+            {/* Savings Group */}
+            <View className="flex-row items-center justify-between mb-3 px-1">
+              <Text className="text-text text-lg font-medium">Savings</Text>
+              <Text
+                className="text-base font-semibold"
+                style={{
+                  color:
+                    savingsTotal < 0
+                      ? COLORS.expense
+                      : savingsTotal > 0
+                        ? COLORS.income
+                        : COLORS.textMuted,
+                }}
+              >
+                {formatAmount(savingsTotal, settings.currency)}
+              </Text>
+            </View>
+            {savingsAccounts.map(renderAccountCard)}
+
+            <Pressable
+              onPress={() => openAddModal("savings")}
+              className="flex-row items-center gap-3.5 rounded-2xl p-4 border border-dashed border-border"
+            >
+              <View className="w-11 h-11 rounded-xl bg-surface items-center justify-center">
+                <MaterialCommunityIcons name="plus" size={22} color={COLORS.textMuted} />
+              </View>
+              <Text className="text-text-muted text-base font-medium">
+                Add savings account
+              </Text>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <Text className="text-text-muted text-xs text-center mb-4">
+              Live derived balances across accounts &amp; savings
             </Text>
-            <Pressable
-              onPress={() => void updateSettings({ hideBalances: !settings.hideBalances })}
-              className="p-1.5 rounded-lg bg-surface-elevated"
-            >
-              <MaterialCommunityIcons
-                name={settings.hideBalances ? "eye-off-outline" : "eye-outline"}
-                size={18}
-                color={COLORS.textMuted}
-              />
-            </Pressable>
-          </View>
-
-          <Text
-            className="text-3xl font-bold mb-4"
-            style={{
-              color: netBalanceMinor < 0 ? COLORS.expense : COLORS.text,
-            }}
-          >
-            {formatMoney(netBalanceMinor, settings.currency, {
-              hideValue: settings.hideBalances,
-            })}
-          </Text>
-
-          <View className="flex-row gap-2.5">
-            <Pressable
-              onPress={promptScanSource}
-              className="flex-1 flex-row items-center justify-center gap-2 py-2.5 rounded-xl bg-accent"
-            >
-              <MaterialCommunityIcons name="camera-outline" size={18} color={COLORS.bg} />
-              <Text className="text-bg font-bold text-xs">Scan Slip</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => openNewEntry({ type: "transfer" })}
-              className="flex-1 flex-row items-center justify-center gap-2 py-2.5 rounded-xl bg-surface-elevated border border-border"
-            >
-              <MaterialCommunityIcons name="swap-horizontal" size={18} color={COLORS.accent} />
-              <Text className="text-text font-semibold text-xs">Transfer</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Accounts Group */}
-        <View className="flex-row items-center justify-between mb-2.5 px-1">
-          <Text className="text-text-muted text-xs uppercase tracking-wider font-semibold">
-            Accounts
-          </Text>
-          <Text className="text-text-muted text-xs font-semibold">
-            {formatMoney(regularTotal, settings.currency, {
-              hideValue: settings.hideBalances,
-            })}
-          </Text>
-        </View>
-        {regularAccounts.map(renderCard)}
-
-        {/* Savings Group */}
-        <View className="flex-row items-center justify-between mt-4 mb-2.5 px-1">
-          <Text className="text-text-muted text-xs uppercase tracking-wider font-semibold">
-            Savings
-          </Text>
-          <Text className="text-text-muted text-xs font-semibold">
-            {formatMoney(savingsTotal, settings.currency, {
-              hideValue: settings.hideBalances,
-            })}
-          </Text>
-        </View>
-        {savingsAccounts.map(renderCard)}
-
-        <Pressable
-          onPress={() => setAddModalOpen(true)}
-          className="mt-3 flex-row items-center justify-center gap-2 py-3.5 rounded-2xl border border-dashed border-border bg-surface/50"
-        >
-          <MaterialCommunityIcons name="plus" size={18} color={COLORS.accent} />
-          <Text className="text-accent font-semibold text-sm">Add Account</Text>
-        </Pressable>
+            {renderTotalSummaryCard("Total", accounts)}
+            {renderTotalSummaryCard("Accounts", regularAccounts)}
+            {renderTotalSummaryCard("Savings", savingsAccounts)}
+          </>
+        )}
       </ScrollView>
 
       {/* Floating Action Button */}
       <Pressable
         onPress={() => openNewEntry({ type: "expense" })}
-        className="absolute bottom-6 right-5 w-14 h-14 rounded-2xl bg-accent items-center justify-center shadow-lg"
+        className="absolute bottom-5 right-5 w-14 h-14 rounded-2xl bg-accent items-center justify-center shadow-lg"
         accessibilityLabel="Add transaction"
       >
         <MaterialCommunityIcons name="plus" size={28} color={COLORS.bg} />
@@ -188,18 +327,20 @@ export default function AccountsScreen() {
         animationType="fade"
         onRequestClose={() => setAddModalOpen(false)}
       >
-        <View className="flex-1 bg-black/70 items-center justify-center px-5">
-          <View className="w-full max-w-md bg-surface rounded-2xl border border-border p-5">
-            <Text className="text-text text-lg font-semibold mb-4">New Account</Text>
-            <Text className="text-text-muted text-xs mb-1">Account Name</Text>
+        <View className="flex-1 bg-black/75 items-center justify-center px-5">
+          <View className="w-full max-w-md bg-surface rounded-3xl border border-border p-5">
+            <Text className="text-text text-xl font-semibold mb-4">
+              New {groupType === "savings" ? "Savings" : "Financial"} Account
+            </Text>
+            <Text className="text-text-muted text-xs mb-1.5">Account Name</Text>
             <TextInput
               value={name}
               onChangeText={setName}
               placeholder="e.g. Commercial Bank"
               placeholderTextColor={COLORS.textMuted}
-              className="bg-bg text-text rounded-xl px-3.5 py-2.5 border border-border mb-3"
+              className="bg-bg text-text rounded-2xl px-4 py-3 border border-border mb-3"
             />
-            <Text className="text-text-muted text-xs mb-1">Group</Text>
+            <Text className="text-text-muted text-xs mb-1.5">Group</Text>
             <View className="flex-row gap-2 mb-3">
               {(["account", "savings"] as const).map((g) => (
                 <Pressable
@@ -207,13 +348,13 @@ export default function AccountsScreen() {
                   onPress={() => setGroupType(g)}
                   className={`flex-1 py-2.5 rounded-xl border items-center ${
                     groupType === g
-                      ? "bg-accent/20 border-accent"
-                      : "bg-surface-elevated border-border"
+                      ? "bg-surface-active border-accent"
+                      : "bg-bg border-border"
                   }`}
                 >
                   <Text
                     className={`text-sm font-medium capitalize ${
-                      groupType === g ? "text-accent" : "text-text"
+                      groupType === g ? "text-accent" : "text-text-muted"
                     }`}
                   >
                     {g}
@@ -221,29 +362,29 @@ export default function AccountsScreen() {
                 </Pressable>
               ))}
             </View>
-            <Text className="text-text-muted text-xs mb-1">
+            <Text className="text-text-muted text-xs mb-1.5">
               Opening Balance ({settings.currency})
             </Text>
             <TextInput
               value={openingText}
               onChangeText={setOpeningText}
               keyboardType="decimal-pad"
-              placeholder="0.00"
+              placeholder="0"
               placeholderTextColor={COLORS.textMuted}
-              className="bg-bg text-text rounded-xl px-3.5 py-2.5 border border-border mb-4"
+              className="bg-bg text-text rounded-2xl px-4 py-3 border border-border mb-5"
             />
-            <View className="flex-row gap-2.5">
+            <View className="flex-row gap-3">
               <Pressable
                 onPress={() => setAddModalOpen(false)}
-                className="flex-1 py-3 rounded-xl bg-surface-elevated border border-border items-center"
+                className="flex-1 py-3.5 rounded-full bg-surface-elevated items-center"
               >
-                <Text className="text-text-muted font-medium">Cancel</Text>
+                <Text className="text-text-muted font-semibold">Cancel</Text>
               </Pressable>
               <Pressable
                 onPress={handleCreateAccount}
-                className="flex-1 py-3 rounded-xl bg-accent items-center"
+                className="flex-1 py-3.5 rounded-full bg-accent items-center"
               >
-                <Text className="text-bg font-semibold">Create</Text>
+                <Text className="text-bg font-bold">Save</Text>
               </Pressable>
             </View>
           </View>
