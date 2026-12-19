@@ -781,6 +781,102 @@ export class SlipLedgerRepository {
     };
   }
 
+  public getCashFlowSeries(bounds?: { start: string | null; end: string | null }): Array<{
+    bucket: string;
+    incomeMinor: number;
+    expenseMinor: number;
+  }> {
+    const where: string[] = ["type IN ('income', 'expense')"];
+    const params: SqlParam[] = [];
+    if (bounds?.start) {
+      where.push("occurred_at >= ?");
+      params.push(bounds.start);
+    }
+    if (bounds?.end) {
+      where.push("occurred_at <= ?");
+      params.push(bounds.end);
+    }
+
+    // Use monthly buckets for year / all-time / >45-day ranges, daily otherwise
+    let useMonthly = !bounds?.start || !bounds?.end;
+    if (bounds?.start && bounds?.end) {
+      const startMs = Date.parse(`${bounds.start}T00:00:00Z`);
+      const endMs = Date.parse(`${bounds.end}T00:00:00Z`);
+      if (Number.isFinite(startMs) && Number.isFinite(endMs)) {
+        useMonthly = (endMs - startMs) / 86_400_000 > 45;
+      }
+    }
+
+    const bucketExpr = useMonthly ? "substr(occurred_at, 1, 7)" : "occurred_at";
+    const rows = this.driver.getAll<{
+      bucket: string;
+      income_minor: number;
+      expense_minor: number;
+    }>(
+      `SELECT
+        ${bucketExpr} AS bucket,
+        SUM(CASE WHEN type = 'income' THEN amount_minor ELSE 0 END) AS income_minor,
+        SUM(CASE WHEN type = 'expense' THEN amount_minor ELSE 0 END) AS expense_minor
+      FROM transactions
+      WHERE ${where.join(" AND ")}
+      GROUP BY bucket
+      ORDER BY bucket ASC
+      LIMIT 12`,
+      params,
+    );
+
+    return rows.map((r) => ({
+      bucket: r.bucket,
+      incomeMinor: r.income_minor ?? 0,
+      expenseMinor: r.expense_minor ?? 0,
+    }));
+  }
+
+  public getTopMerchants(
+    kind: CategoryKind,
+    bounds?: { start: string | null; end: string | null },
+    limit: number = 8,
+  ): Array<{ merchantNormalized: string; totalMinor: number; txCount: number }> {
+    const where: string[] = [
+      "type = ?",
+      "merchant_normalized IS NOT NULL",
+      "merchant_normalized <> ''",
+    ];
+    const params: SqlParam[] = [kind];
+    if (bounds?.start) {
+      where.push("occurred_at >= ?");
+      params.push(bounds.start);
+    }
+    if (bounds?.end) {
+      where.push("occurred_at <= ?");
+      params.push(bounds.end);
+    }
+    params.push(limit);
+
+    const rows = this.driver.getAll<{
+      merchant_normalized: string;
+      total_minor: number;
+      tx_count: number;
+    }>(
+      `SELECT
+        merchant_normalized,
+        SUM(amount_minor) AS total_minor,
+        COUNT(id) AS tx_count
+      FROM transactions
+      WHERE ${where.join(" AND ")}
+      GROUP BY merchant_normalized
+      ORDER BY total_minor DESC
+      LIMIT ?`,
+      params,
+    );
+
+    return rows.map((r) => ({
+      merchantNormalized: r.merchant_normalized,
+      totalMinor: r.total_minor,
+      txCount: r.tx_count,
+    }));
+  }
+
   public getCategoryStats(
     kind: CategoryKind,
     bounds?: { start: string | null; end: string | null },

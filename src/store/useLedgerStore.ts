@@ -88,6 +88,16 @@ interface LedgerState {
   periodExpenseMinor: number;
   expenseStats: CategoryStatRow[];
   incomeStats: CategoryStatRow[];
+  cashFlowSeries: Array<{
+    bucket: string;
+    incomeMinor: number;
+    expenseMinor: number;
+  }>;
+  topExpenseMerchants: Array<{
+    merchantNormalized: string;
+    totalMinor: number;
+    txCount: number;
+  }>;
   readyQueueItems: ScanQueueRow[];
   pendingQueueCount: number;
   aiQuality: AiQualitySummary | null;
@@ -190,6 +200,8 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
   periodExpenseMinor: 0,
   expenseStats: [],
   incomeStats: [],
+  cashFlowSeries: [],
+  topExpenseMerchants: [],
   readyQueueItems: [],
   pendingQueueCount: 0,
   aiQuality: null,
@@ -291,6 +303,14 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
       start: bounds.start,
       end: bounds.end,
     });
+    const cashFlowSeries = repo.getCashFlowSeries({
+      start: bounds.start,
+      end: bounds.end,
+    });
+    const topExpenseMerchants = repo.getTopMerchants("expense", {
+      start: bounds.start,
+      end: bounds.end,
+    });
     const readyQueueItems = repo.listScanQueue(["ready"]);
     const pendingQueueCount = repo.listScanQueue(["pending", "processing"]).length;
     const aiQuality = repo.getAiQualitySummary();
@@ -304,6 +324,8 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
       periodExpenseMinor: periodTotals.expenseMinor,
       expenseStats,
       incomeStats,
+      cashFlowSeries,
+      topExpenseMerchants,
       readyQueueItems,
       pendingQueueCount,
       aiQuality,
