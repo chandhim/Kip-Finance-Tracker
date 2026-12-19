@@ -23,3 +23,19 @@ export async function setGeminiApiKey(apiKey: string): Promise<void> {
 export async function clearGeminiApiKey(): Promise<void> {
   await SecureStore.deleteItemAsync(GEMINI_API_KEY_STORAGE_KEY);
 }
+
+export function maskApiKey(apiKey: string | null): string | null {
+  if (!apiKey) {
+    return null;
+  }
+  const trimmed = apiKey.trim();
+  if (trimmed.length <= 8) {
+    return "••••••••";
+  }
+  return `${trimmed.slice(0, 4)}••••${trimmed.slice(-4)}`;
+}
+
+export async function getMaskedGeminiApiKey(): Promise<string | null> {
+  const key = await getGeminiApiKey();
+  return maskApiKey(key);
+}

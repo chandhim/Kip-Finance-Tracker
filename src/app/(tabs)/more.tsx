@@ -2,18 +2,20 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import React, { useState } from "react";
-import { Alert, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Linking, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   AVAILABLE_GEMINI_MODELS,
   AVAILABLE_PROMPT_VERSIONS,
 } from "../../ai/config";
+import { validateApiKey } from "../../ai/geminiClient";
 import { getRepository } from "../../db/client";
 import {
   correctionsToDatasetJson,
   transactionsToCsv,
   transactionsToJson,
 } from "../../domain/export";
+import { getGeminiApiKey } from "../../store/secureKey";
 import { useLedgerStore } from "../../store/useLedgerStore";
 import { CalibrationChart } from "../../ui/CalibrationChart";
 import { COLORS } from "../../ui/theme";
@@ -31,6 +33,7 @@ function msText(ms: number | null): string {
 export default function MoreScreen() {
   const settings = useLedgerStore((s) => s.settings);
   const hasApiKey = useLedgerStore((s) => s.hasApiKey);
+  const maskedApiKey = useLedgerStore((s) => s.maskedApiKey);
   const pendingQueueCount = useLedgerStore((s) => s.pendingQueueCount);
   const readyQueueItems = useLedgerStore((s) => s.readyQueueItems);
   const aiQuality = useLedgerStore((s) => s.aiQuality);
@@ -43,6 +46,8 @@ export default function MoreScreen() {
   const showToast = useLedgerStore((s) => s.showToast);
 
   const [apiKeyInput, setApiKeyInput] = useState("");
+  const [showKeyInput, setShowKeyInput] = useState(false);
+  const [testingKey, setTestingKey] = useState(false);
   const [sanityInput, setSanityInput] = useState(
     String(settings.amountSanityLimitLkr),
   );
@@ -55,6 +60,26 @@ export default function MoreScreen() {
     }
     await saveApiKey(apiKeyInput);
     setApiKeyInput("");
+    setShowKeyInput(false);
+  };
+
+  const handleTestKey = async () => {
+    setTestingKey(true);
+    try {
+      const candidate = apiKeyInput.trim() || (await getGeminiApiKey()) || "";
+      if (!candidate) {
+        showToast("Enter or save a Gemini API key first.", "warning");
+        return;
+      }
+      const res = await validateApiKey(candidate, settings.modelId);
+      if (res.ok) {
+        showToast(`Key verified for ${res.modelId}`, "success");
+      } else {
+        showToast(res.message, "error");
+      }
+    } finally {
+      setTestingKey(false);
+    }
   };
 
   const handleSaveSanityLimit = () => {
@@ -133,27 +158,43 @@ export default function MoreScreen() {
             <Text className="text-text text-base font-semibold">AI Scanner</Text>
           </View>
 
-          <View className="flex-row items-center justify-between mb-2">
+          <View className="flex-row items-center justify-between mb-1">
             <Text className="text-text-muted text-xs">Gemini API Key (BYOK • SecureStore)</Text>
             <Text
               className={`text-xs font-semibold ${
                 hasApiKey ? "text-income" : "text-warning"
               }`}
             >
-              {hasApiKey ? "Key Saved" : "Not Set"}
+              {hasApiKey ? `Saved (${maskedApiKey ?? "••••"})` : "Not Set"}
             </Text>
           </View>
+          <Text className="text-text-muted text-[11px] mb-2">
+            Stored encrypted on your device only (Android Keystore). No key is bundled in the APK.
+          </Text>
           <View className="flex-row gap-2 mb-2">
-            <TextInput
-              value={apiKeyInput}
-              onChangeText={setApiKeyInput}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-              placeholder={hasApiKey ? "Enter new key to replace" : "AIza..."}
-              placeholderTextColor={COLORS.textMuted}
-              className="flex-1 bg-bg text-text text-sm rounded-xl px-3 py-2.5 border border-border"
-            />
+            <View className="flex-1 flex-row items-center bg-bg rounded-xl border border-border px-3">
+              <TextInput
+                value={apiKeyInput}
+                onChangeText={setApiKeyInput}
+                secureTextEntry={!showKeyInput}
+                autoCapitalize="none"
+                autoCorrect={false}
+                placeholder={hasApiKey ? "Paste new key to replace" : "Paste your AIza... key"}
+                placeholderTextColor={COLORS.textMuted}
+                className="flex-1 text-text text-sm py-2.5"
+              />
+              <Pressable
+                onPress={() => setShowKeyInput((v) => !v)}
+                className="p-1"
+                accessibilityLabel="Toggle key visibility"
+              >
+                <MaterialCommunityIcons
+                  name={showKeyInput ? "eye-off-outline" : "eye-outline"}
+                  size={18}
+                  color={COLORS.textMuted}
+                />
+              </Pressable>
+            </View>
             <Pressable
               onPress={() => void handleSaveKey()}
               className="px-4 rounded-xl bg-accent items-center justify-center"
@@ -161,11 +202,32 @@ export default function MoreScreen() {
               <Text className="text-bg text-xs font-bold">Save</Text>
             </Pressable>
           </View>
-          {hasApiKey ? (
-            <Pressable onPress={() => void removeApiKey()} className="self-start mb-3">
-              <Text className="text-expense text-xs">Remove saved API key</Text>
+          <View className="flex-row items-center justify-between mb-3">
+            <Pressable
+              onPress={() => void Linking.openURL("https://aistudio.google.com/apikey")}
+              className="py-1"
+            >
+              <Text className="text-accent text-xs underline">
+                Get free API key ↗
+              </Text>
             </Pressable>
-          ) : null}
+            <View className="flex-row items-center gap-3">
+              <Pressable
+                onPress={() => void handleTestKey()}
+                disabled={testingKey}
+                className="px-2.5 py-1 rounded-lg bg-surface-elevated border border-border"
+              >
+                <Text className="text-accent text-xs font-semibold">
+                  {testingKey ? "Testing..." : "Test Key"}
+                </Text>
+              </Pressable>
+              {hasApiKey ? (
+                <Pressable onPress={() => void removeApiKey()} className="py-1">
+                  <Text className="text-expense text-xs font-medium">Remove</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
 
           <Text className="text-text-muted text-xs mt-2 mb-1.5">Model</Text>
           <View className="flex-row flex-wrap gap-2 mb-3">

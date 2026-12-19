@@ -40,7 +40,7 @@ import {
   type TransactionType,
   type TransactionWithDetails,
 } from "../domain/types";
-import { clearGeminiApiKey, getGeminiApiKey, setGeminiApiKey } from "./secureKey";
+import { clearGeminiApiKey, getGeminiApiKey, maskApiKey, setGeminiApiKey } from "./secureKey";
 import { DEFAULT_SETTINGS, loadAppSettings, saveAppSettings } from "./settingsStorage";
 
 export interface EntrySheetDraft {
@@ -76,6 +76,7 @@ interface LedgerState {
   loadingScan: boolean;
   isOnline: boolean;
   hasApiKey: boolean;
+  maskedApiKey: string | null;
   settings: AppSettings;
 
   accounts: AccountWithBalance[];
@@ -176,6 +177,7 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
   loadingScan: false,
   isOnline: true,
   hasApiKey: false,
+  maskedApiKey: null,
   settings: { ...DEFAULT_SETTINGS },
 
   accounts: [],
@@ -226,6 +228,7 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
     set({
       settings,
       hasApiKey: Boolean(apiKey),
+      maskedApiKey: maskApiKey(apiKey),
       isOnline,
       initialized: true,
     });
@@ -647,16 +650,20 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
 
   saveApiKey: async (key) => {
     await setGeminiApiKey(key);
-    set({ hasApiKey: key.trim().length > 0 });
+    const trimmed = key.trim();
+    set({
+      hasApiKey: trimmed.length > 0,
+      maskedApiKey: maskApiKey(trimmed || null),
+    });
     get().showToast("Gemini API key saved securely on device", "success");
-    if (get().isOnline && key.trim().length > 0) {
+    if (get().isOnline && trimmed.length > 0) {
       void get().processOfflineQueue();
     }
   },
 
   removeApiKey: async () => {
     await clearGeminiApiKey();
-    set({ hasApiKey: false });
+    set({ hasApiKey: false, maskedApiKey: null });
     get().showToast("Gemini API key removed", "info");
   },
 

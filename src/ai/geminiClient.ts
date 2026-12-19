@@ -254,3 +254,50 @@ export async function extract(
     Date.now() - startedAt,
   );
 }
+
+export type KeyValidationResult =
+  | { ok: true; modelId: string }
+  | { ok: false; message: string };
+
+/**
+ * Verifies a user's BYOK Gemini API key using the lightweight metadata endpoint
+ * (no generation tokens consumed). Kept inside `geminiClient.ts` so all Gemini
+ * network access stays isolated here (Section 5.2).
+ */
+export async function validateApiKey(
+  apiKey: string,
+  modelId: string = "gemini-2.5-flash",
+  fetchImpl: FetchLike = fetch,
+): Promise<KeyValidationResult> {
+  const cleaned = apiKey.trim();
+  if (!cleaned) {
+    return { ok: false, message: "API key is empty." };
+  }
+  const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(modelId)}?key=${encodeURIComponent(cleaned)}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const res = await fetchImpl(endpoint, {
+      method: "GET",
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (res.ok) {
+      return { ok: true, modelId };
+    }
+    if (res.status === 400 || res.status === 401 || res.status === 403) {
+      return { ok: false, message: "Invalid or unauthorized Gemini API key." };
+    }
+    if (res.status === 404) {
+      return { ok: false, message: `Model "${modelId}" not available for this key.` };
+    }
+    return { ok: false, message: `Gemini returned HTTP ${res.status}.` };
+  } catch (err) {
+    clearTimeout(timer);
+    return {
+      ok: false,
+      message:
+        err instanceof Error ? err.message : "Network error verifying API key.",
+    };
+  }
+}
