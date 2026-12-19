@@ -25,7 +25,8 @@ export const SCHEMA_V1_STATEMENTS: readonly string[] = [
     name TEXT NOT NULL UNIQUE,
     kind TEXT NOT NULL CHECK (kind IN ('expense','income')),
     icon TEXT NOT NULL,
-    color TEXT NOT NULL
+    color TEXT NOT NULL,
+    parent_id TEXT REFERENCES categories(id) ON DELETE CASCADE
   );`,
   `CREATE TABLE IF NOT EXISTS transactions (
     id TEXT PRIMARY KEY,

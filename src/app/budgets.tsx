@@ -183,7 +183,7 @@ export default function BudgetsScreen() {
       selectedCatIds.length === expenseCategories.length;
 
     return (
-      <SafeAreaView className="flex-1 bg-bg" edges={["top"]}>
+      <SafeAreaView className="flex-1 bg-bg" edges={["top", "bottom"]}>
         <View className="flex-row items-center justify-between px-4 pt-3 pb-4 border-b border-border/60">
           <Pressable
             onPress={() => setMode("list")}
@@ -374,7 +374,7 @@ export default function BudgetsScreen() {
     .filter((g) => g.items.length > 0);
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={["top"]}>
+    <SafeAreaView className="flex-1 bg-bg" edges={["top", "bottom"]}>
       <View className="flex-row items-center justify-between px-4 pt-3 pb-3">
         <Pressable
           onPress={() => router.back()}

@@ -40,6 +40,7 @@ export const categories = sqliteTable(
     kind: text("kind", { enum: ["expense", "income"] }).notNull(),
     icon: text("icon").notNull(),
     color: text("color").notNull(),
+    parentId: text("parent_id"),
   },
   (table) => [
     check("categories_kind_check", sql`${table.kind} IN ('expense','income')`),

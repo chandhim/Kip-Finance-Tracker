@@ -58,6 +58,7 @@ export interface Category {
   kind: CategoryKind;
   icon: string;
   color: string;
+  parentId?: string | null;
 }
 
 export interface Transaction {
@@ -86,6 +87,7 @@ export interface TransactionWithDetails extends Transaction {
   categoryName: string | null;
   categoryIcon: string | null;
   categoryColor: string | null;
+  parentCategoryName?: string | null;
 }
 
 export interface MerchantAlias {
@@ -167,6 +169,7 @@ export interface CategoryStatRow {
   totalMinor: number;
   txCount: number;
   percentage: number;
+  subcategories?: CategoryStatRow[];
 }
 
 export interface DuplicateMatch {

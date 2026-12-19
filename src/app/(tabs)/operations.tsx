@@ -49,6 +49,7 @@ export default function OperationsScreen() {
       if (!q) return true;
       const haystack = [
         tx.merchantNormalized,
+        tx.parentCategoryName,
         tx.categoryName,
         tx.accountName,
         tx.toAccountName,
@@ -212,7 +213,11 @@ export default function OperationsScreen() {
               <Text className="text-text-muted text-xs mt-0.5" numberOfLines={1}>
                 {isTransfer
                   ? "Transfer"
-                  : `${tx.categoryName ?? "Uncategorized"} • ${tx.accountName}`}
+                  : `${
+                      tx.parentCategoryName
+                        ? `${tx.parentCategoryName} / ${tx.categoryName ?? ""}`
+                        : (tx.categoryName ?? "Uncategorized")
+                    } • ${tx.accountName}`}
                 {tx.comment ? ` • ${tx.comment}` : ""}
               </Text>
             </View>
