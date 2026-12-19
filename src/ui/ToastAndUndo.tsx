@@ -2,9 +2,10 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React, { useEffect } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useLedgerStore } from "../store/useLedgerStore";
-import { COLORS } from "./theme";
+import { useTheme } from "./theme";
 
 export function ToastAndUndo() {
+  const { colors } = useTheme();
   const toast = useLedgerStore((s) => s.toast);
   const clearToast = useLedgerStore((s) => s.clearToast);
   const undoDeletedTx = useLedgerStore((s) => s.undoDeletedTx);
@@ -33,7 +34,7 @@ export function ToastAndUndo() {
       {loadingScan ? (
         <View className="absolute inset-0 bg-black/70 items-center justify-center z-50">
           <View className="bg-surface border border-border rounded-2xl px-6 py-5 items-center gap-3">
-            <ActivityIndicator size="large" color={COLORS.accent} />
+            <ActivityIndicator size="large" color={colors.accent} />
             <Text className="text-text font-semibold text-sm">
               Extracting slip fields...
             </Text>
@@ -66,12 +67,12 @@ export function ToastAndUndo() {
               size={18}
               color={
                 toast.tone === "success"
-                  ? COLORS.income
+                  ? colors.income
                   : toast.tone === "warning"
-                    ? COLORS.warning
+                    ? colors.warning
                     : toast.tone === "error"
-                      ? COLORS.expense
-                      : COLORS.accent
+                      ? colors.expense
+                      : colors.accent
               }
             />
             <Text className="text-text text-xs font-medium flex-1">

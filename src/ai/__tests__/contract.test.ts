@@ -10,7 +10,7 @@ import {
 } from "../__fixtures__/slips";
 import { computeFieldConfidence, findFewShotMajorityCategory } from "../confidence";
 import { createAiConfig } from "../config";
-import { extract, GeminiClientError, type FetchLike } from "../geminiClient";
+import { extract, GeminiClientError, validateApiKey, type FetchLike } from "../geminiClient";
 import { levenshteinDistance, merchantsMatch, normalizeMerchant } from "../merchant";
 import { normalizeAndCheckSlip } from "../normalizer";
 import { buildExtractionPrompt } from "../prompts";
@@ -355,5 +355,21 @@ describe("Prompt builder & Gemini client retries/timeouts", () => {
         fetchImpl: fetchAbort,
       }),
     ).rejects.toBeInstanceOf(GeminiClientError);
+  });
+
+  it("validates a user's BYOK Gemini API key against generateContent", async () => {
+    const okFetch = vi
+      .fn<FetchLike>()
+      .mockResolvedValue(new Response(JSON.stringify({ candidates: [] }), { status: 200 }));
+    expect(await validateApiKey("AIzaTestKey1234", "gemini-3.5-flash-lite", okFetch)).toEqual({
+      ok: true,
+      modelId: "gemini-3.5-flash-lite",
+    });
+
+    const badFetch = vi
+      .fn<FetchLike>()
+      .mockResolvedValue(new Response("forbidden", { status: 403 }));
+    expect((await validateApiKey("bad-key", "gemini-3.5-flash-lite", badFetch)).ok).toBe(false);
+    expect((await validateApiKey("   ", "gemini-3.5-flash-lite", okFetch)).ok).toBe(false);
   });
 });

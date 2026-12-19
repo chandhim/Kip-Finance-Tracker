@@ -1,3 +1,17 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  --color-bg: 15 18 23;
+  --color-surface: 23 28 36;
+  --color-surface-elevated: 32 39 51;
+  --color-surface-active: 44 56 75;
+  --color-border: 38 46 58;
+  --color-accent: 168 199 250;
+  --color-income: 52 211 153;
+  --color-expense: 248 113 113;
+  --color-warning: 251 191 36;
+  --color-text: 241 245 249;
+  --color-text-muted: 148 163 184;
+}

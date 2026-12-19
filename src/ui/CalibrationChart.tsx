@@ -3,7 +3,7 @@ import { Text, View } from "react-native";
 import Svg, { Rect } from "react-native-svg";
 import type { FieldCalibrationBucket } from "../db/repository";
 import type { FieldConfidenceMap } from "../domain/types";
-import { COLORS } from "./theme";
+import { useTheme } from "./theme";
 
 interface CalibrationChartProps {
   calibration: Record<keyof FieldConfidenceMap, FieldCalibrationBucket>;
@@ -20,6 +20,7 @@ const FIELDS: Array<{ key: keyof FieldConfidenceMap; label: string }> = [
 const MIN_SAMPLE_SIZE = 20;
 
 export function CalibrationChart({ calibration }: CalibrationChartProps) {
+  const { colors } = useTheme();
   return (
     <View className="gap-3">
       <View className="flex-row items-center gap-4 mb-1">
@@ -58,23 +59,23 @@ export function CalibrationChart({ calibration }: CalibrationChartProps) {
             </View>
 
             <Svg height={22} width="100%" viewBox="0 0 200 22">
-              <Rect x={0} y={1} width={200} height={8} rx={4} fill={COLORS.surfaceElevated} />
+              <Rect x={0} y={1} width={200} height={8} rx={4} fill={colors.surfaceElevated} />
               <Rect
                 x={0}
                 y={1}
                 width={Math.max(bucket.highTotal > 0 ? 4 : 0, (highPct / 100) * 200)}
                 height={8}
                 rx={4}
-                fill={COLORS.income}
+                fill={colors.income}
               />
-              <Rect x={0} y={13} width={200} height={8} rx={4} fill={COLORS.surfaceElevated} />
+              <Rect x={0} y={13} width={200} height={8} rx={4} fill={colors.surfaceElevated} />
               <Rect
                 x={0}
                 y={13}
                 width={Math.max(bucket.checkTotal > 0 ? 4 : 0, (checkPct / 100) * 200)}
                 height={8}
                 rx={4}
-                fill={COLORS.warning}
+                fill={colors.warning}
               />
             </Svg>
           </View>

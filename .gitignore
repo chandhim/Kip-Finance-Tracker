@@ -7,7 +7,9 @@ dist/
 web-build/
 expo-env.d.ts
 
-# Native builds
+# Native builds & CNG generated folders
+/android
+/ios
 *.apk
 *.aab
 *.ipa

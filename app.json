@@ -1,21 +1,21 @@
 {
   "expo": {
-    "name": "SlipLedger",
-    "slug": "slip-ledger",
-    "scheme": "slipledger",
+    "name": "Kip",
+    "slug": "kip",
+    "scheme": "kip",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#12151A",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#0F1217",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.slipledger.app"
+      "bundleIdentifier": "com.chandhim.kip"
     },
     "android": {
-      "package": "com.slipledger.app",
+      "package": "com.chandhim.kip",
       "adaptiveIcon": {
-        "backgroundColor": "#12151A",
+        "backgroundColor": "#0F1217",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -43,8 +43,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "SlipLedger accesses your photos to scan receipts and bank slips.",
-          "cameraPermission": "SlipLedger uses the camera to capture receipts and bank slips."
+          "photosPermission": "Kip accesses your photos to scan receipts and bank slips.",
+          "cameraPermission": "Kip uses the camera to capture receipts and bank slips."
         }
       ]
     ],

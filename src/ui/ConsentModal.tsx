@@ -1,13 +1,15 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import React from "react";
 import { Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useLedgerStore } from "../store/useLedgerStore";
-import { COLORS } from "./theme";
+import { useTheme } from "./theme";
 import { useSlipScanner } from "./useSlipScanner";
 
 const GEMINI_TERMS_URL = "https://ai.google.dev/gemini-api/terms";
 
 export function ConsentModal() {
+  const { colors, themeVars } = useTheme();
   const open = useLedgerStore((s) => s.consentModalOpen);
   const acceptConsent = useLedgerStore((s) => s.acceptConsent);
   const cancelConsent = useLedgerStore((s) => s.cancelConsent);
@@ -22,14 +24,14 @@ export function ConsentModal() {
 
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={cancelConsent}>
-      <View className="flex-1 bg-black/75 items-center justify-center px-5">
+      <View style={themeVars} className="flex-1 bg-black/75 items-center justify-center px-5">
         <View className="w-full max-w-md rounded-2xl bg-surface border border-border p-5">
           <View className="flex-row items-center gap-3 mb-3">
             <View className="w-10 h-10 rounded-full bg-accent/15 items-center justify-center">
               <MaterialCommunityIcons
                 name="shield-check-outline"
                 size={22}
-                color={COLORS.accent}
+                color={colors.accent}
               />
             </View>
             <Text className="text-text text-lg font-semibold flex-1">
@@ -60,10 +62,22 @@ export function ConsentModal() {
 
             <Pressable
               onPress={() => void Linking.openURL(GEMINI_TERMS_URL)}
-              className="py-1.5 mb-2"
+              className="py-1.5"
             >
               <Text className="text-accent text-xs underline">
                 Read Google Gemini API Additional Terms of Service ↗
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                cancelConsent();
+                router.push("/terms");
+              }}
+              className="py-1.5 mb-2"
+            >
+              <Text className="text-accent text-xs underline">
+                Read Kip Terms &amp; Conditions
               </Text>
             </Pressable>
           </ScrollView>
