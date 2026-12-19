@@ -222,13 +222,13 @@ export default function MoreScreen() {
 
   const handleExportCsv = () => {
     const allTx = getRepository().listTransactions();
-    void shareTextFile("slipledger-transactions.csv", transactionsToCsv(allTx), "text/csv");
+    void shareTextFile("kip-transactions.csv", transactionsToCsv(allTx), "text/csv");
   };
 
   const handleExportJson = () => {
     const allTx = getRepository().listTransactions();
     void shareTextFile(
-      "slipledger-transactions.json",
+      "kip-transactions.json",
       transactionsToJson(allTx),
       "application/json",
     );
@@ -237,7 +237,7 @@ export default function MoreScreen() {
   const handleExportCorrections = () => {
     const rows = getRepository().listAiExtractions();
     void shareTextFile(
-      "slipledger-corrections-dataset.json",
+      "kip-corrections-dataset.json",
       correctionsToDatasetJson(rows),
       "application/json",
     );
@@ -309,6 +309,31 @@ export default function MoreScreen() {
             subtitle={`Currency (${settings.currency}), payday start (day ${settings.paydayStartDay}), privacy`}
             onPress={() => setSection("settings")}
           />
+
+          <MenuRow
+            icon="information-outline"
+            title="About Kip"
+            subtitle="Author, AI pipeline architecture & app version"
+            onPress={() => router.push("/about")}
+          />
+
+          <MenuRow
+            icon="file-document-outline"
+            title="Terms & Conditions"
+            subtitle="Local-first data, BYOK Gemini usage & disclaimers"
+            onPress={() => router.push("/terms")}
+          />
+
+          {/* Standard subtle authorship footer */}
+          <Pressable
+            onPress={() => router.push("/about")}
+            className="items-center pt-8 pb-2"
+          >
+            <Text className="text-text-muted text-xs font-medium">Kip v1.0.0</Text>
+            <Text className="text-text-muted/70 text-[11px] mt-0.5">
+              Made by chandhim
+            </Text>
+          </Pressable>
         </ScrollView>
       </SafeAreaView>
     );

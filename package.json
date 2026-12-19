@@ -1,6 +1,7 @@
 {
-  "name": "slip-ledger",
+  "name": "kip",
   "version": "1.0.0",
+  "author": "chandhim",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",

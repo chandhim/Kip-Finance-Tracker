@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import React from "react";
 import { Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useLedgerStore } from "../store/useLedgerStore";
@@ -60,10 +61,22 @@ export function ConsentModal() {
 
             <Pressable
               onPress={() => void Linking.openURL(GEMINI_TERMS_URL)}
-              className="py-1.5 mb-2"
+              className="py-1.5"
             >
               <Text className="text-accent text-xs underline">
                 Read Google Gemini API Additional Terms of Service ↗
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                cancelConsent();
+                router.push("/terms");
+              }}
+              className="py-1.5 mb-2"
+            >
+              <Text className="text-accent text-xs underline">
+                Read Kip Terms &amp; Conditions
               </Text>
             </Pressable>
           </ScrollView>
