@@ -1,0 +1,21 @@
+{
+  "id": "slip_003",
+  "slip_type": "restaurant",
+  "language": "en",
+  "image_file": "slip_003.jpg",
+  "merchant_name": "The Fab - Borella",
+  "transaction_date": "2026-11-25",
+  "currency": "LKR",
+  "subtotal": 1800.0,
+  "tax": 180.0,
+  "fee": 180.0,
+  "total_amount": 2160.0,
+  "payment_method_hint": "card",
+  "direction": "expense",
+  "suggested_category": "Dining",
+  "line_items": [
+    { "description": "Chicken Roll", "quantity": 2, "amount": 700.0 },
+    { "description": "Iced Coffee", "quantity": 2, "amount": 1100.0 }
+  ],
+  "notes": "10% service charge + 10% VAT"
+}

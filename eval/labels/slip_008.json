@@ -1,0 +1,18 @@
+{
+  "id": "slip_008",
+  "slip_type": "utility",
+  "language": "ta",
+  "image_file": "slip_008.jpg",
+  "merchant_name": "National Water Supply Board",
+  "transaction_date": "2026-12-06",
+  "currency": "LKR",
+  "subtotal": 1950.0,
+  "tax": 0,
+  "fee": 0,
+  "total_amount": 1950.0,
+  "payment_method_hint": "cash",
+  "direction": "expense",
+  "suggested_category": "Utilities",
+  "line_items": [],
+  "notes": "Water bill payment receipt"
+}

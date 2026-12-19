@@ -1,0 +1,18 @@
+{
+  "id": "slip_005",
+  "slip_type": "bank_slip",
+  "language": "en",
+  "image_file": "slip_005.jpg",
+  "merchant_name": "Commercial Bank of Ceylon",
+  "transaction_date": "2026-12-01",
+  "currency": "LKR",
+  "subtotal": 125000.0,
+  "tax": 0,
+  "fee": 0,
+  "total_amount": 125000.0,
+  "payment_method_hint": "bank_transfer",
+  "direction": "income",
+  "suggested_category": "Salary",
+  "line_items": [],
+  "notes": "Monthly salary credit"
+}

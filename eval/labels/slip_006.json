@@ -1,0 +1,18 @@
+{
+  "id": "slip_006",
+  "slip_type": "bank_slip",
+  "language": "mixed",
+  "image_file": "slip_006.jpg",
+  "merchant_name": "Sampath Bank - Colombo 03",
+  "transaction_date": "2026-12-03",
+  "currency": "LKR",
+  "subtotal": 15000.0,
+  "tax": 0,
+  "fee": 50.0,
+  "total_amount": 15050.0,
+  "payment_method_hint": "bank_transfer",
+  "direction": "expense",
+  "suggested_category": "Uncategorized",
+  "line_items": [],
+  "notes": "CEFTS online transfer slip"
+}

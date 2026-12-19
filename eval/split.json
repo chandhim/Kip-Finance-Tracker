@@ -1,0 +1,19 @@
+{
+  "seed": 20260420,
+  "devRatio": 0.3,
+  "createdAt": "2026-12-19T10:49:48.460Z",
+  "dev": [
+    "slip_005",
+    "slip_009",
+    "slip_010"
+  ],
+  "test": [
+    "slip_001",
+    "slip_002",
+    "slip_003",
+    "slip_004",
+    "slip_006",
+    "slip_007",
+    "slip_008"
+  ]
+}

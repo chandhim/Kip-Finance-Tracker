@@ -1,0 +1,20 @@
+{
+  "id": "slip_004",
+  "slip_type": "fuel",
+  "language": "en",
+  "image_file": "slip_004.jpg",
+  "merchant_name": "Lanka IOC Fuel Station",
+  "transaction_date": "2026-11-28",
+  "currency": "LKR",
+  "subtotal": 5500.0,
+  "tax": 0,
+  "fee": 0,
+  "total_amount": 5500.0,
+  "payment_method_hint": "card",
+  "direction": "expense",
+  "suggested_category": "Fuel",
+  "line_items": [
+    { "description": "Octane 92 Petrol", "quantity": 15, "amount": 5500.0 }
+  ],
+  "notes": null
+}

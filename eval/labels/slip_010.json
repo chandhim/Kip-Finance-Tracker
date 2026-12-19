@@ -1,0 +1,21 @@
+{
+  "id": "slip_010",
+  "slip_type": "restaurant",
+  "language": "ta",
+  "image_file": "slip_010.jpg",
+  "merchant_name": "Shanmugas Vegetarian",
+  "transaction_date": "2026-12-10",
+  "currency": "LKR",
+  "subtotal": 2400.0,
+  "tax": 240.0,
+  "fee": 0,
+  "total_amount": 2640.0,
+  "payment_method_hint": "cash",
+  "direction": "expense",
+  "suggested_category": "Dining",
+  "line_items": [
+    { "description": "Masala Dosa", "quantity": 2, "amount": 1200.0 },
+    { "description": "Thali Meal", "quantity": 1, "amount": 1200.0 }
+  ],
+  "notes": null
+}

@@ -1,0 +1,18 @@
+{
+  "id": "slip_009",
+  "slip_type": "telecom",
+  "language": "en",
+  "image_file": "slip_009.jpg",
+  "merchant_name": "Dialog Axiata PLC",
+  "transaction_date": "2026-12-08",
+  "currency": "LKR",
+  "subtotal": 1250.0,
+  "tax": 250.0,
+  "fee": 0,
+  "total_amount": 1500.0,
+  "payment_method_hint": "card",
+  "direction": "expense",
+  "suggested_category": "Telecom",
+  "line_items": [],
+  "notes": "Mobile reload"
+}
