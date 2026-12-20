@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { formatMoney } from "../domain/money";
 import type { AccountWithBalance } from "../domain/types";
 import { useTheme } from "./theme";
@@ -27,6 +28,7 @@ export function AccountPickerSheet({
   onClose,
 }: AccountPickerSheetProps) {
   const { colors, themeVars } = useTheme();
+  const insets = useSafeAreaInsets();
   const regular = accounts.filter((a) => a.groupType === "account" && a.id !== excludeId);
   const savings = accounts.filter((a) => a.groupType === "savings" && a.id !== excludeId);
 
@@ -126,7 +128,8 @@ export function AccountPickerSheet({
       >
         <Pressable
           onPress={(e) => e.stopPropagation()}
-          className="bg-surface rounded-t-3xl border-t border-border px-5 pt-3 pb-8 max-h-[78%]"
+          style={{ paddingBottom: Math.max(insets.bottom, 16) + 16 }}
+          className="bg-surface rounded-t-3xl border-t border-border px-5 pt-3 max-h-[78%]"
         >
           <View className="w-10 h-1 rounded-full bg-border self-center mb-4" />
           <Text className="text-text text-xl font-semibold text-center mb-5">

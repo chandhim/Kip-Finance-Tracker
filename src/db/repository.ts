@@ -147,7 +147,18 @@ export class SlipLedgerRepository {
       this.driver.exec(stmt);
     }
     this.ensureAccountUpgradeColumns();
+    this.ensureCategoryUpgradeColumns();
     this.seedDefaults();
+  }
+
+  private ensureCategoryUpgradeColumns(): void {
+    const cols = this.driver.getAll<{ name: string }>(`PRAGMA table_info(categories)`);
+    const existing = new Set(cols.map((c) => c.name));
+    if (!existing.has("parent_id")) {
+      this.driver.exec(
+        `ALTER TABLE categories ADD COLUMN parent_id TEXT REFERENCES categories(id) ON DELETE CASCADE;`,
+      );
+    }
   }
 
   private ensureAccountUpgradeColumns(): void {
@@ -499,8 +510,9 @@ export class SlipLedgerRepository {
           kind: CategoryKind;
           icon: string;
           color: string;
+          parent_id: string | null;
         }>(
-          `SELECT id, name, kind, icon, color FROM categories WHERE kind = ? ORDER BY name ASC`,
+          `SELECT id, name, kind, icon, color, parent_id FROM categories WHERE kind = ? ORDER BY name ASC`,
           [kind],
         )
       : this.driver.getAll<{
@@ -509,9 +521,19 @@ export class SlipLedgerRepository {
           kind: CategoryKind;
           icon: string;
           color: string;
-        }>(`SELECT id, name, kind, icon, color FROM categories ORDER BY kind ASC, name ASC`);
+          parent_id: string | null;
+        }>(
+          `SELECT id, name, kind, icon, color, parent_id FROM categories ORDER BY kind ASC, name ASC`,
+        );
 
-    return rows;
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      kind: r.kind,
+      icon: r.icon,
+      color: r.color,
+      parentId: r.parent_id ?? null,
+    }));
   }
 
   public createCategory(input: {
@@ -520,6 +542,7 @@ export class SlipLedgerRepository {
     kind: CategoryKind;
     icon: string;
     color: string;
+    parentId?: string | null;
   }): Category {
     const cat: Category = {
       id: input.id ?? generateId("cat"),
@@ -527,15 +550,19 @@ export class SlipLedgerRepository {
       kind: input.kind,
       icon: input.icon,
       color: input.color,
+      parentId: input.parentId ?? null,
     };
     this.driver.run(
-      `INSERT INTO categories (id, name, kind, icon, color) VALUES (?, ?, ?, ?, ?)`,
-      [cat.id, cat.name, cat.kind, cat.icon, cat.color],
+      `INSERT INTO categories (id, name, kind, icon, color, parent_id) VALUES (?, ?, ?, ?, ?, ?)`,
+      [cat.id, cat.name, cat.kind, cat.icon, cat.color, cat.parentId ?? null],
     );
     return cat;
   }
 
-  public deleteCategory(id: string): void {
+  public updateCategory(
+    id: string,
+    patch: Partial<Pick<Category, "name" | "icon" | "color" | "parentId">>,
+  ): void {
     const existing = this.driver.getFirst<{ name: string }>(
       `SELECT name FROM categories WHERE id = ?`,
       [id],
@@ -543,10 +570,79 @@ export class SlipLedgerRepository {
     if (!existing) {
       return;
     }
+    if (
+      patch.name !== undefined &&
+      PROTECTED_CATEGORY_NAMES.has(existing.name) &&
+      patch.name.trim() !== existing.name
+    ) {
+      throw new Error(`Fallback category "${existing.name}" cannot be renamed.`);
+    }
+    const sets: string[] = [];
+    const params: SqlParam[] = [];
+    if (patch.name !== undefined) {
+      sets.push("name = ?");
+      params.push(patch.name.trim());
+    }
+    if (patch.icon !== undefined) {
+      sets.push("icon = ?");
+      params.push(patch.icon);
+    }
+    if (patch.color !== undefined) {
+      sets.push("color = ?");
+      params.push(patch.color);
+    }
+    if (patch.parentId !== undefined) {
+      sets.push("parent_id = ?");
+      params.push(patch.parentId ?? null);
+    }
+    if (sets.length === 0) {
+      return;
+    }
+    params.push(id);
+    this.driver.run(`UPDATE categories SET ${sets.join(", ")} WHERE id = ?`, params);
+  }
+
+  public deleteCategory(id: string): void {
+    const existing = this.driver.getFirst<{
+      name: string;
+      kind: CategoryKind;
+      parent_id: string | null;
+    }>(`SELECT name, kind, parent_id FROM categories WHERE id = ?`, [id]);
+    if (!existing) {
+      return;
+    }
     if (PROTECTED_CATEGORY_NAMES.has(existing.name)) {
       throw new Error(`Fallback category "${existing.name}" cannot be deleted.`);
     }
-    this.driver.run(`DELETE FROM categories WHERE id = ?`, [id]);
+    const fallbackName =
+      existing.kind === "income" ? "Other income" : "Uncategorized";
+    const fallback = this.driver.getFirst<{ id: string }>(
+      `SELECT id FROM categories WHERE name = ?`,
+      [fallbackName],
+    );
+    const reassignId = existing.parent_id ?? fallback?.id ?? null;
+
+    this.driver.transaction(() => {
+      const children = this.driver.getAll<{ id: string }>(
+        `SELECT id FROM categories WHERE parent_id = ?`,
+        [id],
+      );
+      const idsToReassign = [id, ...children.map((c) => c.id)];
+      if (reassignId) {
+        for (const targetId of idsToReassign) {
+          this.driver.run(
+            `UPDATE transactions SET category_id = ? WHERE category_id = ?`,
+            [reassignId, targetId],
+          );
+          this.driver.run(
+            `UPDATE merchant_aliases SET category_id = ? WHERE category_id = ?`,
+            [reassignId, targetId],
+          );
+        }
+      }
+      this.driver.run(`DELETE FROM categories WHERE parent_id = ?`, [id]);
+      this.driver.run(`DELETE FROM categories WHERE id = ?`, [id]);
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -799,6 +895,7 @@ export class SlipLedgerRepository {
     start: string | null;
     end: string | null;
     accountId?: string;
+    categoryId?: string;
   }): TransactionWithDetails[] {
     const where: string[] = [];
     const params: SqlParam[] = [];
@@ -813,6 +910,10 @@ export class SlipLedgerRepository {
     if (bounds?.accountId) {
       where.push("(t.account_id = ? OR t.to_account_id = ?)");
       params.push(bounds.accountId, bounds.accountId);
+    }
+    if (bounds?.categoryId) {
+      where.push("(t.category_id = ? OR c.parent_id = ?)");
+      params.push(bounds.categoryId, bounds.categoryId);
     }
 
     const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
@@ -839,6 +940,7 @@ export class SlipLedgerRepository {
       category_name: string | null;
       category_icon: string | null;
       category_color: string | null;
+      parent_category_name: string | null;
     }>(
       `SELECT
         t.*,
@@ -846,11 +948,13 @@ export class SlipLedgerRepository {
         ta.name AS to_account_name,
         c.name AS category_name,
         c.icon AS category_icon,
-        c.color AS category_color
+        c.color AS category_color,
+        pc.name AS parent_category_name
       FROM transactions t
       JOIN accounts a ON a.id = t.account_id
       LEFT JOIN accounts ta ON ta.id = t.to_account_id
       LEFT JOIN categories c ON c.id = t.category_id
+      LEFT JOIN categories pc ON pc.id = c.parent_id
       ${whereSql}
       ORDER BY t.occurred_at DESC, t.created_at DESC`,
       params,
@@ -879,6 +983,7 @@ export class SlipLedgerRepository {
       categoryName: r.category_name,
       categoryIcon: r.category_icon,
       categoryColor: r.category_color,
+      parentCategoryName: r.parent_category_name ?? null,
     }));
   }
 
@@ -1081,6 +1186,7 @@ export class SlipLedgerRepository {
       category_name: string;
       category_icon: string;
       category_color: string;
+      parent_id: string | null;
       total_minor: number;
       tx_count: number;
     }>(
@@ -1089,27 +1195,108 @@ export class SlipLedgerRepository {
         c.name AS category_name,
         c.icon AS category_icon,
         c.color AS category_color,
+        c.parent_id AS parent_id,
         SUM(t.amount_minor) AS total_minor,
         COUNT(t.id) AS tx_count
       FROM transactions t
       JOIN categories c ON c.id = t.category_id
       WHERE ${where.join(" AND ")}
-      GROUP BY c.id, c.name, c.icon, c.color
+      GROUP BY c.id, c.name, c.icon, c.color, c.parent_id
       ORDER BY total_minor DESC`,
       params,
     );
 
-    const grandTotal = rows.reduce((sum, r) => sum + r.total_minor, 0);
-    return rows.map((r) => ({
-      categoryId: r.category_id,
-      categoryName: r.category_name,
-      categoryIcon: r.category_icon,
-      categoryColor: r.category_color,
-      kind,
-      totalMinor: r.total_minor,
-      txCount: r.tx_count,
-      percentage: grandTotal > 0 ? (r.total_minor / grandTotal) * 100 : 0,
-    }));
+    const allCats = this.listCategories(kind);
+    const catById = new Map<string, Category>(allCats.map((c) => [c.id, c]));
+
+    type Bucket = {
+      categoryId: string;
+      categoryName: string;
+      categoryIcon: string;
+      categoryColor: string;
+      totalMinor: number;
+      txCount: number;
+      subs: Array<{
+        categoryId: string;
+        categoryName: string;
+        categoryIcon: string;
+        categoryColor: string;
+        totalMinor: number;
+        txCount: number;
+      }>;
+    };
+
+    const buckets = new Map<string, Bucket>();
+
+    for (const r of rows) {
+      const parentCat = r.parent_id ? catById.get(r.parent_id) : undefined;
+      const topId = parentCat ? parentCat.id : r.category_id;
+      const topName = parentCat ? parentCat.name : r.category_name;
+      const topIcon = parentCat ? parentCat.icon : r.category_icon;
+      const topColor = parentCat ? parentCat.color : r.category_color;
+
+      let bucket = buckets.get(topId);
+      if (!bucket) {
+        bucket = {
+          categoryId: topId,
+          categoryName: topName,
+          categoryIcon: topIcon,
+          categoryColor: topColor,
+          totalMinor: 0,
+          txCount: 0,
+          subs: [],
+        };
+        buckets.set(topId, bucket);
+      }
+
+      bucket.totalMinor += r.total_minor;
+      bucket.txCount += r.tx_count;
+
+      if (parentCat) {
+        bucket.subs.push({
+          categoryId: r.category_id,
+          categoryName: r.category_name,
+          categoryIcon: r.category_icon,
+          categoryColor: r.category_color,
+          totalMinor: r.total_minor,
+          txCount: r.tx_count,
+        });
+      }
+    }
+
+    const sortedBuckets = Array.from(buckets.values()).sort(
+      (a, b) => b.totalMinor - a.totalMinor,
+    );
+    const grandTotal = sortedBuckets.reduce((sum, b) => sum + b.totalMinor, 0);
+
+    return sortedBuckets.map((b) => {
+      const subSum = b.subs.reduce((s, x) => s + x.totalMinor, 0);
+      const subDenom = subSum > 0 ? subSum : b.totalMinor;
+      const subcategories: CategoryStatRow[] = b.subs
+        .sort((a, c) => c.totalMinor - a.totalMinor)
+        .map((sub) => ({
+          categoryId: sub.categoryId,
+          categoryName: sub.categoryName,
+          categoryIcon: sub.categoryIcon,
+          categoryColor: sub.categoryColor,
+          kind,
+          totalMinor: sub.totalMinor,
+          txCount: sub.txCount,
+          percentage: subDenom > 0 ? (sub.totalMinor / subDenom) * 100 : 0,
+        }));
+
+      return {
+        categoryId: b.categoryId,
+        categoryName: b.categoryName,
+        categoryIcon: b.categoryIcon,
+        categoryColor: b.categoryColor,
+        kind,
+        totalMinor: b.totalMinor,
+        txCount: b.txCount,
+        percentage: grandTotal > 0 ? (b.totalMinor / grandTotal) * 100 : 0,
+        subcategories: subcategories.length > 0 ? subcategories : undefined,
+      };
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -1836,8 +2023,15 @@ export class SlipLedgerRepository {
 
       let spentMinor = 0;
       if (categoryIds.length > 0) {
-        const placeholders = categoryIds.map(() => "?").join(", ");
-        const params: SqlParam[] = [...categoryIds];
+        const effectiveIds = new Set<string>(categoryIds);
+        for (const cat of allCategories) {
+          if (cat.parentId && effectiveIds.has(cat.parentId)) {
+            effectiveIds.add(cat.id);
+          }
+        }
+        const effectiveList = Array.from(effectiveIds);
+        const placeholders = effectiveList.map(() => "?").join(", ");
+        const params: SqlParam[] = [...effectiveList];
         const where: string[] = [
           "type = 'expense'",
           `category_id IN (${placeholders})`,

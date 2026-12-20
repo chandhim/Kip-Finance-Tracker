@@ -15,6 +15,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { addDays, formatDisplayDate, todayLocalDate } from "../domain/dates";
 import { evaluateExpression } from "../domain/expressionParser";
 import { appendKeypadInput } from "../domain/keypad";
@@ -43,6 +44,7 @@ const KEYPAD_BOTTOM_LEFT_ROWS: readonly (readonly string[])[] = [
 
 export function EntrySheet() {
   const { colors, themeVars } = useTheme();
+  const insets = useSafeAreaInsets();
   const open = useLedgerStore((s) => s.entrySheetOpen);
   const initialDraft = useLedgerStore((s) => s.entryDraft);
   const accounts = useLedgerStore((s) => s.accounts);
@@ -137,11 +139,19 @@ export function EntrySheet() {
   const visibleCategories: Category[] =
     draft.type === "transfer"
       ? []
-      : categories.filter((c) => c.kind === draft.type);
+      : categories.filter((c) => c.kind === draft.type && !c.parentId);
   const selectedCategory =
     draft.categoryId
       ? categories.find((c) => c.id === draft.categoryId) ?? null
       : null;
+  const activeParentCategory =
+    selectedCategory?.parentId
+      ? categories.find((c) => c.id === selectedCategory.parentId) ?? selectedCategory
+      : selectedCategory;
+  const activeSubcategories =
+    draft.type !== "transfer" && activeParentCategory
+      ? categories.filter((c) => c.parentId === activeParentCategory.id)
+      : [];
 
   const evalResult = draft.amountExpression
     ? evaluateExpression(draft.amountExpression)
@@ -347,7 +357,10 @@ export function EntrySheet() {
         >
           <BottomSheetScrollView
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}
+            contentContainerStyle={{
+              paddingHorizontal: 16,
+              paddingBottom: Math.max(insets.bottom, 16) + 20,
+            }}
           >
             {/* Date Stepper Bar — tapping center opens real CalendarPickerModal */}
             <View
@@ -507,17 +520,66 @@ export function EntrySheet() {
                   </View>
                   <View className="flex-row items-center gap-2">
                     <MaterialCommunityIcons
-                      name={(selectedCategory?.icon ?? "shape-outline") as keyof typeof MaterialCommunityIcons.glyphMap}
+                      name={(activeParentCategory?.icon ?? "shape-outline") as keyof typeof MaterialCommunityIcons.glyphMap}
                       size={20}
                       color={rightAccent}
                     />
                     <Text className="text-text text-base font-medium flex-1" numberOfLines={1}>
-                      {selectedCategory?.name ?? "Category"}
+                      {activeParentCategory?.name ?? "Category"}
                     </Text>
                   </View>
                 </Pressable>
               )}
             </View>
+
+            {/* Subcategory Pill Chips (Screenshot 2: e.g. FUEL, MAINTENANCE under BIKE) */}
+            {activeSubcategories.length > 0 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{
+                  flexGrow: 1,
+                  justifyContent: "center",
+                  gap: 10,
+                  paddingVertical: 2,
+                }}
+                className="mb-3"
+              >
+                {activeSubcategories.map((sub) => {
+                  const isSubSelected = draft.categoryId === sub.id;
+                  return (
+                    <Pressable
+                      key={sub.id}
+                      onPress={() => {
+                        void Haptics.selectionAsync();
+                        setDraft({
+                          ...draft,
+                          categoryId: isSubSelected
+                            ? (activeParentCategory?.id ?? sub.id)
+                            : sub.id,
+                        });
+                      }}
+                      className="px-4 py-2 rounded-full border"
+                      style={{
+                        backgroundColor: isSubSelected
+                          ? `${rightAccent}2E`
+                          : `${rightAccent}0D`,
+                        borderColor: isSubSelected
+                          ? rightAccent
+                          : `${rightAccent}70`,
+                      }}
+                    >
+                      <Text
+                        className="text-xs font-semibold tracking-wide"
+                        style={{ color: rightAccent }}
+                      >
+                        {sub.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
 
             {/* Slip Attachment & AI Telemetry Strip — tap to zoom slip */}
             {draft.attachmentUri ? (
@@ -851,7 +913,8 @@ export function EntrySheet() {
         >
           <Pressable
             onPress={(e) => e.stopPropagation()}
-            className="bg-surface rounded-t-3xl border-t border-border p-5 pb-8 max-h-[75%]"
+            style={{ paddingBottom: Math.max(insets.bottom, 16) + 16 }}
+            className="bg-surface rounded-t-3xl border-t border-border p-5 max-h-[75%]"
           >
             <View className="w-10 h-1 rounded-full bg-border self-center mb-4" />
             <Text className="text-text text-xl font-semibold text-center mb-4">
@@ -913,7 +976,8 @@ export function EntrySheet() {
         >
           <Pressable
             onPress={(e) => e.stopPropagation()}
-            className="bg-surface rounded-t-3xl border-t border-border px-5 pt-3 pb-8"
+            style={{ paddingBottom: Math.max(insets.bottom, 16) + 16 }}
+            className="bg-surface rounded-t-3xl border-t border-border px-5 pt-3"
           >
             <View className="w-10 h-1 rounded-full bg-border self-center mb-4" />
             <Text className="text-text text-xl font-semibold text-center mb-5">

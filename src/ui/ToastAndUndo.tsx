@@ -1,11 +1,13 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React, { useEffect } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLedgerStore } from "../store/useLedgerStore";
 import { useTheme } from "./theme";
 
 export function ToastAndUndo() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const toast = useLedgerStore((s) => s.toast);
   const clearToast = useLedgerStore((s) => s.clearToast);
   const undoDeletedTx = useLedgerStore((s) => s.undoDeletedTx);
@@ -83,7 +85,10 @@ export function ToastAndUndo() {
       ) : null}
 
       {undoDeletedTx ? (
-        <View className="absolute bottom-24 left-4 right-4 z-50">
+        <View
+          style={{ bottom: 72 + insets.bottom }}
+          className="absolute left-4 right-4 z-50"
+        >
           <View className="flex-row items-center justify-between bg-surface-elevated border border-border rounded-xl px-4 py-3">
             <Text className="text-text text-sm">Transaction deleted</Text>
             <Pressable onPress={undoDeleteTransaction} className="px-3 py-1">

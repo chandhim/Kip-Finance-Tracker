@@ -170,7 +170,12 @@ interface LedgerState {
     kind: CategoryKind;
     icon: string;
     color: string;
+    parentId?: string | null;
   }) => void;
+  updateCategory: (
+    id: string,
+    patch: Partial<Pick<Category, "name" | "icon" | "color" | "parentId">>,
+  ) => void;
   deleteCategory: (id: string) => void;
 
   createBudget: (input: {
@@ -738,7 +743,25 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
   createCategory: (input) => {
     getRepository().createCategory(input);
     get().refreshData();
-    get().showToast(`Category "${input.name}" added`, "success");
+    get().showToast(
+      input.parentId
+        ? `Subcategory "${input.name}" added`
+        : `Category "${input.name}" added`,
+      "success",
+    );
+  },
+
+  updateCategory: (id, patch) => {
+    try {
+      getRepository().updateCategory(id, patch);
+      get().refreshData();
+      get().showToast("Category updated", "success");
+    } catch (err) {
+      get().showToast(
+        err instanceof Error ? err.message : "Cannot update category",
+        "error",
+      );
+    }
   },
 
   deleteCategory: (id) => {
