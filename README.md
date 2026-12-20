@@ -11,7 +11,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Gemini Vision](https://img.shields.io/badge/Gemini-3.5_Flash_Lite-4285F4?style=flat-square&logo=google&logoColor=white)](https://ai.google.dev)
 [![SQLite + Drizzle](https://img.shields.io/badge/SQLite-Drizzle_ORM-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://orm.drizzle.team)
-[![Tests](https://img.shields.io/badge/Tests-48%2F48_Passing-22C55E?style=flat-square&logo=vitest&logoColor=white)](#verification--test-coverage)
+[![Tests](https://img.shields.io/badge/Tests-49%2F49_Passing-22C55E?style=flat-square&logo=vitest&logoColor=white)](#verification--test-coverage)
 [![Core Coverage](https://img.shields.io/badge/Core_Coverage-82.3%25-22C55E?style=flat-square)](#verification--test-coverage)
 [![Platform](https://img.shields.io/badge/Platform-Android_APK-3DDC84?style=flat-square&logo=android&logoColor=white)](#build-standalone-android-apk-eas)
 
@@ -198,7 +198,7 @@ Beyond the AI pipeline, Kip is built as a complete, shippable personal finance a
 All core domain logic and AI pipeline modules are verified with strict TypeScript compilation and automated Vitest suites:
 
 - **Typecheck (`npx tsc --noEmit`):** `0` errors (`strict: true`, zero `any`)
-- **Unit & Pipeline Tests (`npm test`):** **5 test suites, 48/48 tests passing**
+- **Unit & Pipeline Tests (`npm test`):** **5 test suites, 49/49 tests passing**
 - **Coverage (`npm run test:coverage`):** **82.3% statements / 85.7% functions / 82.3% lines** across `src/ai/` and `src/domain/`
 
 ---
