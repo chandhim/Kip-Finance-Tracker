@@ -57,8 +57,9 @@ type ListRow =
 
 export default function AccountOperationsScreen() {
   const { colors } = useTheme();
-  const params = useLocalSearchParams<{ id?: string }>();
+  const params = useLocalSearchParams<{ id?: string; categoryId?: string }>();
   const accounts = useLedgerStore((s) => s.accounts);
+  const categories = useLedgerStore((s) => s.categories);
   const transactions = useLedgerStore((s) => s.transactions);
   const interval = useLedgerStore((s) => s.interval);
   const settings = useLedgerStore((s) => s.settings);
@@ -69,6 +70,25 @@ export default function AccountOperationsScreen() {
     () => (params.id ? accounts.find((a) => a.id === params.id) ?? null : null),
     [accounts, params.id],
   );
+
+  const category = useMemo(
+    () =>
+      params.categoryId
+        ? categories.find((c) => c.id === params.categoryId) ?? null
+        : null,
+    [categories, params.categoryId],
+  );
+
+  const categoryFamilyIds = useMemo(() => {
+    if (!category) return new Set<string>();
+    const set = new Set<string>([category.id]);
+    for (const c of categories) {
+      if (c.parentId === category.id) {
+        set.add(c.id);
+      }
+    }
+    return set;
+  }, [category, categories]);
 
   const bounds = useMemo(
     () =>
@@ -83,11 +103,23 @@ export default function AccountOperationsScreen() {
   );
 
   const accountTx = useMemo(() => {
-    if (!account) return [];
-    return transactions.filter(
-      (tx) => tx.accountId === account.id || tx.toAccountId === account.id,
-    );
-  }, [transactions, account]);
+    if (account) {
+      return transactions.filter(
+        (tx) => tx.accountId === account.id || tx.toAccountId === account.id,
+      );
+    }
+    if (category) {
+      return transactions.filter(
+        (tx) => tx.categoryId !== null && categoryFamilyIds.has(tx.categoryId),
+      );
+    }
+    return [];
+  }, [transactions, account, category, categoryFamilyIds]);
+
+  const categoryPeriodTotal = useMemo(() => {
+    if (!category) return 0;
+    return accountTx.reduce((sum, tx) => sum + tx.amountMinor, 0);
+  }, [category, accountTx]);
 
   const summary = useMemo(() => {
     if (!account) {
@@ -105,7 +137,7 @@ export default function AccountOperationsScreen() {
   }, [account, bounds.start, bounds.end, transactions]);
 
   const rows = useMemo<ListRow[]>(() => {
-    if (!account) return [];
+    if (!account && !category) return [];
     const grouped = new Map<string, TransactionWithDetails[]>();
     for (const tx of accountTx) {
       const list = grouped.get(tx.occurredAt) ?? [];
@@ -117,7 +149,7 @@ export default function AccountOperationsScreen() {
       const netMinor = items.reduce((sum, tx) => {
         if (tx.type === "income") return sum + tx.amountMinor;
         if (tx.type === "expense") return sum - tx.amountMinor;
-        if (tx.type === "transfer") {
+        if (tx.type === "transfer" && account) {
           return tx.toAccountId === account.id
             ? sum + tx.amountMinor
             : sum - tx.amountMinor;
@@ -130,7 +162,7 @@ export default function AccountOperationsScreen() {
       }
     }
     return flat;
-  }, [accountTx, account]);
+  }, [accountTx, account, category]);
 
   const curr = account?.currency ?? settings.currency;
   const formatAmount = (minor: number, signed = false) =>
@@ -141,7 +173,7 @@ export default function AccountOperationsScreen() {
     });
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={["top"]}>
+    <SafeAreaView className="flex-1 bg-bg" edges={["top", "bottom"]}>
       {/* Header matching Screenshot 3 ("Filtered") */}
       <View className="flex-row items-center justify-between px-4 pt-3 pb-2">
         <Pressable
@@ -235,6 +267,45 @@ export default function AccountOperationsScreen() {
                   </View>
                 </View>
               </View>
+            ) : category ? (
+              <View className="gap-3 pt-1 pb-2">
+                <View className="bg-bg rounded-2xl p-4 border border-border">
+                  <Text className="text-text-muted text-xs text-center mb-3">
+                    Sum of operations for the period
+                  </Text>
+                  <View className="flex-row items-center gap-3.5">
+                    <View
+                      className="w-12 h-12 rounded-xl items-center justify-center"
+                      style={{ backgroundColor: `${category.color}20` }}
+                    >
+                      <MaterialCommunityIcons
+                        name={category.icon as keyof typeof MaterialCommunityIcons.glyphMap}
+                        size={23}
+                        color={category.color}
+                      />
+                    </View>
+                    <View className="flex-1">
+                      <Text className="text-text text-base font-medium">
+                        {category.name}
+                      </Text>
+                      <Text className="text-text-muted text-xs mt-0.5">
+                        Operations: {accountTx.length}
+                      </Text>
+                    </View>
+                    <Text
+                      className="text-lg font-semibold"
+                      style={{
+                        color:
+                          category.kind === "income"
+                            ? colors.income
+                            : colors.expense,
+                      }}
+                    >
+                      {formatAmount(categoryPeriodTotal)}
+                    </Text>
+                  </View>
+                </View>
+              </View>
             ) : null
           }
           renderItem={({ item }) => {
@@ -311,7 +382,9 @@ export default function AccountOperationsScreen() {
                     <Text className="text-text text-base font-medium" numberOfLines={1}>
                       {isTransfer
                         ? `${tx.accountName} → ${tx.toAccountName ?? ""}`
-                        : tx.categoryName ?? "Uncategorized"}
+                        : tx.parentCategoryName
+                          ? `${tx.parentCategoryName} · ${tx.categoryName ?? ""}`
+                          : (tx.categoryName ?? "Uncategorized")}
                     </Text>
                     <View className="flex-row items-center gap-1.5 mt-0.5">
                       <MaterialCommunityIcons
@@ -340,7 +413,7 @@ export default function AccountOperationsScreen() {
           ListEmptyComponent={
             <View className="items-center justify-center py-16">
               <Text className="text-text-muted text-sm">
-                No operations for this account in this period
+                No operations in this period
               </Text>
             </View>
           }
@@ -348,9 +421,15 @@ export default function AccountOperationsScreen() {
       </View>
 
       {/* Floating "+ Add" pill button matching Screenshot 3 */}
-      {account ? (
+      {account || category ? (
         <Pressable
-          onPress={() => openNewEntry({ type: "expense", accountId: account.id })}
+          onPress={() =>
+            account
+              ? openNewEntry({ type: "expense", accountId: account.id })
+              : category
+                ? openNewEntry({ type: category.kind, categoryId: category.id })
+                : undefined
+          }
           className="absolute bottom-6 right-5 flex-row items-center gap-2 px-5 py-3.5 rounded-2xl shadow-lg"
           style={{ backgroundColor: colors.confirmBg }}
         >

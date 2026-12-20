@@ -453,77 +453,142 @@ export default function StatisticsScreen() {
                 const isSelected = selectedCategoryId === row.categoryId;
 
                 return (
-                  <Pressable
-                    key={row.categoryId}
-                    onPress={() =>
-                      setSelectedCategoryId(isSelected ? null : row.categoryId)
-                    }
-                    className={`flex-row items-center gap-3.5 rounded-xl p-1 ${
-                      isSelected ? "bg-surface-active/35" : ""
-                    }`}
-                  >
-                    <View
-                      className="w-11 h-11 rounded-xl items-center justify-center"
-                      style={{ backgroundColor: `${row.categoryColor}20` }}
+                  <View key={row.categoryId}>
+                    <Pressable
+                      onPress={() =>
+                        setSelectedCategoryId(isSelected ? null : row.categoryId)
+                      }
+                      className={`flex-row items-center gap-3.5 rounded-xl p-1 ${
+                        isSelected ? "bg-surface-active/35" : ""
+                      }`}
                     >
-                      <MaterialCommunityIcons
-                        name={row.categoryIcon as keyof typeof MaterialCommunityIcons.glyphMap}
-                        size={22}
-                        color={row.categoryColor}
-                      />
-                    </View>
-
-                    <View className="flex-1">
-                      <View className="flex-row items-center justify-between mb-2">
-                        <Text
-                          className="text-text text-sm font-medium flex-1 mr-2"
-                          numberOfLines={1}
-                        >
-                          {row.categoryName}
-                        </Text>
-                        <Text className="text-text text-sm font-semibold">
-                          {formatWhole(row.totalMinor)}
-                        </Text>
+                      <View
+                        className="w-11 h-11 rounded-xl items-center justify-center"
+                        style={{ backgroundColor: `${row.categoryColor}20` }}
+                      >
+                        <MaterialCommunityIcons
+                          name={row.categoryIcon as keyof typeof MaterialCommunityIcons.glyphMap}
+                          size={22}
+                          color={row.categoryColor}
+                        />
                       </View>
 
-                      {/* Split 2-segment pill bar + % matching Screenshot 4 */}
-                      <View className="flex-row items-center gap-2.5">
-                        <View className="flex-1">
-                          <Svg height={10} width="100%" viewBox="0 0 176 10">
-                            <Rect
-                              x={0}
-                              y={1}
-                              width={fillW}
-                              height={8}
-                              rx={4}
-                              fill={row.categoryColor}
-                            />
-                            {remW > 4 ? (
-                              <>
-                                <Rect
-                                  x={remX}
-                                  y={1}
-                                  width={remW}
-                                  height={8}
-                                  rx={4}
-                                  fill={colors.trackMuted}
-                                />
-                                <Circle
-                                  cx={172}
-                                  cy={5}
-                                  r={2}
-                                  fill={row.categoryColor}
-                                />
-                              </>
+                      <View className="flex-1">
+                        <View className="flex-row items-center justify-between mb-2">
+                          <View className="flex-row items-center gap-1.5 flex-1 mr-2">
+                            <Text
+                              className="text-text text-sm font-medium"
+                              numberOfLines={1}
+                            >
+                              {row.categoryName}
+                            </Text>
+                            {row.subcategories && row.subcategories.length > 0 ? (
+                              <MaterialCommunityIcons
+                                name={isSelected ? "chevron-up" : "chevron-down"}
+                                size={15}
+                                color={colors.textMuted}
+                              />
                             ) : null}
-                          </Svg>
+                          </View>
+                          <Text className="text-text text-sm font-semibold">
+                            {formatWhole(row.totalMinor)}
+                          </Text>
                         </View>
-                        <Text className="text-text text-xs font-medium w-9 text-right">
-                          {roundedPct} %
-                        </Text>
+
+                        {/* Split 2-segment pill bar + % matching Screenshot 4 */}
+                        <View className="flex-row items-center gap-2.5">
+                          <View className="flex-1">
+                            <Svg height={10} width="100%" viewBox="0 0 176 10">
+                              <Rect
+                                x={0}
+                                y={1}
+                                width={fillW}
+                                height={8}
+                                rx={4}
+                                fill={row.categoryColor}
+                              />
+                              {remW > 4 ? (
+                                <>
+                                  <Rect
+                                    x={remX}
+                                    y={1}
+                                    width={remW}
+                                    height={8}
+                                    rx={4}
+                                    fill={colors.trackMuted}
+                                  />
+                                  <Circle
+                                    cx={172}
+                                    cy={5}
+                                    r={2}
+                                    fill={row.categoryColor}
+                                  />
+                                </>
+                              ) : null}
+                            </Svg>
+                          </View>
+                          <Text className="text-text text-xs font-medium w-9 text-right">
+                            {roundedPct} %
+                          </Text>
+                        </View>
                       </View>
-                    </View>
-                  </Pressable>
+                    </Pressable>
+
+                    {/* Expandable Subcategory Breakdown */}
+                    {isSelected && row.subcategories && row.subcategories.length > 0 ? (
+                      <View className="pl-14 pr-1 pt-2.5 pb-1 gap-2.5">
+                        {row.subcategories.map((sub) => {
+                          const subPct = Math.min(100, Math.max(0, sub.percentage));
+                          const subFillW = Math.max(8, (subPct / 100) * totalTrack);
+                          const subGap = subFillW < totalTrack - 8 ? 5 : 0;
+                          const subRemX = subFillW + subGap;
+                          const subRemW = Math.max(0, totalTrack - subRemX);
+                          return (
+                            <View key={sub.categoryId}>
+                              <View className="flex-row items-center justify-between mb-1">
+                                <Text
+                                  className="text-text-muted text-xs font-medium flex-1 mr-2"
+                                  numberOfLines={1}
+                                >
+                                  {sub.categoryName}
+                                </Text>
+                                <Text className="text-text text-xs font-semibold">
+                                  {formatWhole(sub.totalMinor)}
+                                </Text>
+                              </View>
+                              <View className="flex-row items-center gap-2.5">
+                                <View className="flex-1">
+                                  <Svg height={8} width="100%" viewBox="0 0 176 8">
+                                    <Rect
+                                      x={0}
+                                      y={1}
+                                      width={subFillW}
+                                      height={6}
+                                      rx={3}
+                                      fill={sub.categoryColor}
+                                    />
+                                    {subRemW > 4 ? (
+                                      <Rect
+                                        x={subRemX}
+                                        y={1}
+                                        width={subRemW}
+                                        height={6}
+                                        rx={3}
+                                        fill={colors.trackMuted}
+                                      />
+                                    ) : null}
+                                  </Svg>
+                                </View>
+                                <Text className="text-text-muted text-[11px] font-medium w-9 text-right">
+                                  {Math.round(subPct)} %
+                                </Text>
+                              </View>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    ) : null}
+                  </View>
                 );
               })}
             </View>

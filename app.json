@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Kip",
-    "slug": "kip",
+    "slug": "veto",
     "scheme": "kip",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -50,6 +50,11 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4236ecde-2375-439f-afab-f58ecf85bc0e"
+      }
     }
   }
 }

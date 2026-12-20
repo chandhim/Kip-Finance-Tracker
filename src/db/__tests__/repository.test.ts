@@ -600,4 +600,82 @@ describe("M5b & M6 — Live pipeline wiring, extraction cache, merchant memory, 
     expect(readyRows).toHaveLength(1);
     expect(readyRows[0].validatedJson).toContain("KEELLS SUPER");
   });
+
+  it("rolls up subcategory spending into parent categories in stats and budgets, and safely reassigns on delete", () => {
+    const repo = new SlipLedgerRepository(createInMemoryNodeSqliteDriver());
+    repo.initialize();
+
+    const bike = repo.createCategory({
+      name: "BIKE",
+      kind: "expense",
+      icon: "motorbike",
+      color: "#38BDF8",
+    });
+    const fuel = repo.createCategory({
+      name: "BIKE FUEL",
+      kind: "expense",
+      icon: "motorbike",
+      color: "#38BDF8",
+      parentId: bike.id,
+    });
+    const maint = repo.createCategory({
+      name: "MAINTENANCE",
+      kind: "expense",
+      icon: "motorbike",
+      color: "#38BDF8",
+      parentId: bike.id,
+    });
+
+    // Direct parent tx (5,200 LKR) + subcategory txs (5,000 + 8,230 LKR) = 18,430 LKR
+    for (const [catId, amount] of [
+      [bike.id, 520_000],
+      [fuel.id, 500_000],
+      [maint.id, 823_000],
+    ] as const) {
+      repo.confirmTransaction({
+        draft: {
+          type: "expense",
+          accountId: "acc_card",
+          toAccountId: null,
+          categoryId: catId,
+          amountMinor: amount,
+          taxMinor: 0,
+          feeMinor: 0,
+          currency: "LKR",
+          occurredAt: "2026-12-19",
+          merchantNormalized: null,
+          comment: null,
+          attachmentUri: null,
+          slipSha256: null,
+          source: "manual",
+        },
+      });
+    }
+
+    const stats = repo.getCategoryStats("expense");
+    expect(stats).toHaveLength(1);
+    expect(stats[0].categoryId).toBe(bike.id);
+    expect(stats[0].totalMinor).toBe(1_843_000);
+    expect(stats[0].txCount).toBe(3);
+    expect(stats[0].subcategories).toHaveLength(2);
+    expect(stats[0].subcategories?.[0].categoryName).toBe("MAINTENANCE");
+    expect(stats[0].subcategories?.[1].categoryName).toBe("BIKE FUEL");
+
+    // Budget on parent category includes subcategory transactions
+    repo.createBudget({
+      title: "Bike Monthly",
+      period: "monthly",
+      amountMinor: 2_000_000,
+      currency: "LKR",
+      categoryIds: [bike.id],
+    });
+    const budgets = repo.listBudgetsWithProgress("2026-12-19", 1);
+    expect(budgets[0].spentMinor).toBe(1_843_000);
+
+    // Deleting subcategory reassigns its transactions to parent BIKE
+    repo.deleteCategory(fuel.id);
+    const txs = repo.listTransactions({ start: null, end: null, categoryId: bike.id });
+    expect(txs).toHaveLength(3);
+    expect(txs.every((t) => t.categoryId === bike.id || t.categoryId === maint.id)).toBe(true);
+  });
 });
